@@ -1,23 +1,44 @@
+# READER GUIDE: Comments explain the scientific purpose and the Python workflow.
+# Lines beginning with # are explanatory notes and are not executed.
+# This module is part of HydroForecast; see README.md for setup and module relationships.
+
 """HydroForecast: user interface and coordination of the analysis modules."""
+# Build the web interface and manage browser-session state.
 import streamlit as st
+# Work with dated observations and tables.
 import pandas as pd
+# Work with calendar dates.
 from datetime import date
+# Create in-memory files for downloads.
 import io, zipfile
+# Retrieve information from remote web services.
 import requests
+# Build interactive geographic maps.
 import folium
+# Connect Folium maps to Streamlit and receive user interactions.
 from streamlit_folium import st_folium
-from hydrology import usgs, gldas
+# Import data retrieval functions from the neighboring hydrology.py module.
+from hydrology import usgs, gldas, station_metadata, nearby_stations
+# Import model fitting and prediction from forecasting.py.
 from forecasting import fit_model, predict
-from evaluation import metrics
+# Import accuracy calculations from evaluation.py.
+from evaluation import metrics, compare_models, rolling_validation
+# Import chart-building functions from visualization.py.
 from visualization import chart, historical_chart
 
+# Configure the browser title, icon and wide page layout before rendering widgets.
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
+# Display the application name.
 st.title('HydroForecast')
 # Match the ClimateWise header and preserve original notebook attribution.
+# Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
+# Introduce the scientific purpose of the application.
 st.write("Explore historical river discharge and surface runoff, forecast future hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
+# Preserve attribution to the original notebook developers.
 st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
 # Show sidebar guidance on narrow screens only (phones and small tablets).
+# Render the following multiline content as formatted interface text or HTML.
 st.markdown("""
 <style>
 .hydro-mobile-note { display: none; }
@@ -38,208 +59,424 @@ icon in the upper-left corner to open the Analysis settings menu.
 """, unsafe_allow_html=True)
 
 # Store the confirmed location independently of widget reruns.
+# Initialize the default location only once per browser session, not on every interaction.
 if 'runoff_location' not in st.session_state:
+    # Store Dallas as latitude, longitude and human-readable label.
     st.session_state.runoff_location = (32.78, -96.80, 'Dallas, Texas, USA (default)')
 
 @st.cache_data(ttl=3600, show_spinner=False)
+# Translate a place name into geographic coordinates using Open-Meteo geocoding.
 def search_places(query):
     """Search only when requested; no autocomplete requests to the provider."""
+    # Send a city search request; limit results to ten and wait at most 15 seconds.
     response = requests.get('https://geocoding-api.open-meteo.com/v1/search',
                             params={'name': query, 'count': 10, 'language': 'en', 'format': 'json'}, timeout=15)
+    # Report unsuccessful HTTP requests as exceptions.
     response.raise_for_status()
+    # Extract the matching places, or return an empty list if none exist.
     return response.json().get('results', [])
 
+# Centralize location changes so coordinates, map and analysis refer to the same point.
 def choose_location(lat, lon, label, preserve_view=False):
     """Update the single source of truth for the map and analysis."""
+    # Reject coordinates outside geographic bounds; this does not guarantee a land cell.
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError('Coordinates are outside valid geographic ranges.')
+    # Save numeric coordinates and a display label for subsequent analysis.
     st.session_state.runoff_location = (float(lat), float(lon), label)
+    # Recenter the map for city or manual selection, but preserve the view for map clicks.
     if not preserve_view:
+        # Store the map's visible center independently of the chosen point.
         st.session_state.runoff_map_center = (float(lat), float(lon))
+        # Store the map zoom level for the next render.
         st.session_state.runoff_map_zoom = 10
-    st.session_state.pop('result', None)
+    # Remove obsolete state so old results or confirmations are not reused.
+    # Remove obsolete state so old results or confirmations are not reused.
     st.session_state.pop('confirmed_location', None)
+    # Remove obsolete state so old results or confirmations are not reused.
     st.session_state.pop('runoff_confirmed', None)
+    # Synchronize the latitude widget with the chosen point.
     st.session_state['coordinate_lat'] = float(lat)
+    # Synchronize the longitude widget with the chosen point.
     st.session_state['coordinate_lon'] = float(lon)
 
+# Build the controls in the collapsible analysis settings panel.
 with st.sidebar:
     st.header('Analysis settings')
+    # Choose measured USGS discharge, modeled NASA runoff or user-provided monthly data.
     source = st.radio('Data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
+    # Choose the size of the candidate SARIMA search; larger searches require more computation.
     mode = st.selectbox('Model search', ['Fast','Advanced','Original notebook'], help='Fast tests 16 candidate models; Advanced tests 81; Original notebook tests 256 and uses the original fixed seasonal specification. Larger searches require more CPU time.')
+    # Set the repeating seasonal cycle in months; original notebook mode fixes it at four.
     season = 4 if mode=='Original notebook' else st.selectbox('Seasonal period (months)', [12,4,6], help='Number of months in a repeating cycle: 12 for annual, 6 for semiannual, 4 for a four-month cycle. Original notebook mode fixes this at 4.')
+    # Choose how many future monthly values to predict.
     horizon = st.slider('Forecast horizon (months)',1,12,6, help='Number of future monthly values to predict after the last available complete month.')
+    # Reserve recent months for an independent chronological validation.
     holdout = st.slider('Validation months',3,24,12, help='Number of most recent months withheld from training to evaluate predictions against known observations.')
+    # Only online datasets need a user-selected date range.
     if source != 'Upload monthly CSV':
+        # Set the first requested historical date.
         start = st.date_input('Start date',date(2003,1,1), help='First requested historical date. Prefer the first day of a month.')
+        # Set the last requested historical date, with a source-specific default.
         end = st.date_input('End date',date(2024,10,31) if source.startswith('NASA') else date.today(), help='Last requested historical date. Partial boundary months are excluded; data availability depends on the source.')
+    # Show or process settings for measured river discharge.
     if source.startswith('USGS'):
-        site = st.text_input('USGS station ID','08062500', help='Unique USGS monitoring-site identifier. Keep leading zeros. Use the station finder link below.')
+        # Keep the gauge identifier as text to preserve leading zeros.
+        st.caption('Choose a monitoring station in the main panel.')
         st.markdown('[Find a USGS monitoring station](https://waterdata.usgs.gov/)')
+    # Show or process settings for modeled surface runoff.
     elif source.startswith('NASA'):
         st.caption('Choose and confirm the runoff location in the main panel.')
     else:
+        # Accept a CSV file containing dates and numeric observations.
         upload = st.file_uploader('CSV with date and observed columns',type='csv', help='Provide date and observed columns, one nonnegative numeric observation per consecutive month.')
+        # Let the researcher specify the physical unit of their uploaded values.
         unit_csv = st.text_input('Measurement unit','User-defined units', help='Enter the physical measurement unit used in your CSV, for example m³/s.')
+    # A button click triggers the retrieval, validation and forecasting workflow.
     run = st.button('Run analysis',type='primary', help='Retrieve data, select a model, evaluate withheld months and generate future forecasts.')
 
+# Explain the fixed four-month seasonal period used by this mode.
 if mode=='Original notebook':
     st.sidebar.caption('Original seasonal period: 4 months.')
+# Station selection uses real gauge identifiers, not arbitrary map coordinates.
+if source.startswith('USGS'):
+    st.subheader('Select a USGS monitoring station')
+    method = st.radio('Station selection method', ['Enter station ID', 'Search by city', 'Select station on map'], horizontal=True)
+    site = st.session_state.get('selected_site', '08062500')
+    if method == 'Enter station ID':
+        site = st.text_input('USGS station ID', site).strip()
+    else:
+        # Search around a city or a user-selected map center; limit the geographic query.
+        if method == 'Search by city':
+            city = st.text_input('City or place', 'Dallas')
+            if st.button('Find matching cities'):
+                try: st.session_state.usgs_places = search_places(city)
+                except Exception as exc: st.error(str(exc))
+            places = st.session_state.get('usgs_places', [])
+            if places:
+                place = st.selectbox('Matching city', places, format_func=lambda x: ', '.join(str(x.get(k,'')) for k in ['name','admin1','country']))
+                center = (place['latitude'], place['longitude'])
+            else: center = None
+        else:
+            # Click the overview map to define a search area, then retrieve real gauges.
+            center = st.session_state.get('usgs_center', (32.78,-96.80))
+            overview = folium.Map(location=center, zoom_start=7, tiles='OpenStreetMap')
+            event = st_folium(overview, key='usgs_area', height=300, returned_objects=['last_clicked'])
+            click = event.get('last_clicked')
+            if click:
+                center = (click['lat'],click['lng']); st.session_state.usgs_center = center
+            st.caption(f'Search center: {center[0]:.4f}, {center[1]:.4f}')
+        if st.button('Find nearby streamflow stations', disabled=center is None):
+            try: st.session_state.gauges = nearby_stations(*center)
+            except Exception as exc: st.error(str(exc)); st.session_state.gauges = []
+        gauges = st.session_state.get('gauges', [])
+        if gauges:
+            # Each marker represents an actual USGS station; dropdown is an accessible alternative.
+            gm = folium.Map(location=[gauges[0]['lat'],gauges[0]['lon']],zoom_start=8,tiles='OpenStreetMap')
+            for g in gauges:
+                folium.Marker([g['lat'],g['lon']],tooltip=g['id']).add_to(gm)
+            event = st_folium(gm,key='usgs_gauges',height=350,returned_objects=['last_object_clicked_tooltip'])
+            clicked = event.get('last_object_clicked_tooltip')
+            ids = [g['id'] for g in gauges]
+            selected = st.selectbox('Available stations',ids,index=ids.index(clicked) if clicked in ids else 0,format_func=lambda x: next(g['name']+' ('+x+')' for g in gauges if g['id']==x))
+            if st.button('Use selected station'): site = clicked if clicked in ids else selected
+        else: st.caption('Search for stations to populate the map and list.')
+    st.session_state.selected_site = site
+    st.write(f'Selected station ID: {site}')
+    if st.button('Check station details'):
+        try: st.session_state.checked_station = station_metadata(site)
+        except Exception as exc: st.error(str(exc))
+    checked = st.session_state.get('checked_station', {})
+    if checked.get('id') == site: st.write(checked['name'], checked['lat'], checked['lon'])
+
+# Show the geographic selection panel only for NASA runoff.
 if source.startswith('NASA'):
+    # Apply a queued map selection before constructing the coordinate widgets.
     if 'pending_map_location' in st.session_state:
+        # Unpack the saved location into the shared location-update function.
         choose_location(*st.session_state.pop('pending_map_location'))
     st.subheader('Select a location')
     st.write('Search for a city, click the map, or enter coordinates. The red marker identifies the selected GLDAS grid-cell location, not a flood or monitoring station.')
+    # Offer city search, map selection or manual coordinates.
     method = st.radio('Location selection method', ['Search by city','Select on map','Enter coordinates manually'], horizontal=True, help='Search by city name and choose the matching country/region, click a point on the map, or enter decimal degrees.')
+    # Display the city-search controls only in city mode.
     if method == 'Search by city':
+        # Group the query and submit button so typing does not trigger network requests.
         with st.form('place_search'):
+            # Collect a city or place name from the user.
             query = st.text_input('City or place name', placeholder='Dallas', help='Enter a city name, then select the matching region and country from the results.')
+            # Submit the city search explicitly.
             search = st.form_submit_button('Search')
+        # Perform the network request only after the Search button is pressed.
         if search:
+            # Handle errors from this operation without crashing the interface.
             try:
+                # Save matching locations; ignore queries shorter than two characters.
                 st.session_state.place_results = search_places(query.strip()) if len(query.strip()) >= 2 else []
                 if not st.session_state.place_results: st.warning('No matches. Try another city name or use the map.')
             except requests.RequestException:
                 st.session_state.place_results = []
                 st.error('Location search unavailable. Use the map or manual coordinates.')
+        # Retrieve saved search results across page reruns.
         places = st.session_state.get('place_results', [])
+        # Only display the selection list when matches exist.
         if places:
+            # Build a readable label with city, region, country and coordinates.
             def place_label(i):
+                # Retrieve the selected result from the list by its index.
                 p = places[i]
+                # Combine available administrative names and rounded coordinates.
                 return ', '.join(str(p[k]) for k in ('name','admin1','country') if p.get(k)) + f" ({p['latitude']:.4f}, {p['longitude']:.4f})"
+            # Let the user disambiguate cities with the same name.
             selected = st.selectbox('Matching locations', range(len(places)), format_func=place_label, help='Check the region and country before selecting.')
+            # Apply the chosen city only after explicit confirmation of the search result.
             if st.button('Use selected location'):
+                # Read the chosen city's coordinates and update shared location state.
                 p = places[selected]; choose_location(p['latitude'], p['longitude'], place_label(selected))
     # Keep coordinates visible for every selection method. Search and map
     # selections synchronize these widgets before they are rendered.
+    # Initialize the coordinate widgets from the current selected location.
     if 'coordinate_lat' not in st.session_state:
         st.session_state.coordinate_lat = st.session_state.runoff_location[0]
         st.session_state.coordinate_lon = st.session_state.runoff_location[1]
 
+    # Run this callback when a manual coordinate field changes.
     def coordinates_changed():
         """Apply a valid manual edit before the next page render."""
+        # Use both current widget values to update the selected point.
         choose_location(st.session_state.coordinate_lat,
                         st.session_state.coordinate_lon,
                         'Manually selected location')
 
     st.markdown('**Geographic coordinates**')
+    # Place latitude and longitude side by side.
     left, right = st.columns(2)
+    # Accept latitude between -90 and 90; editing is enabled only in manual mode.
     left.number_input('Latitude (°)', min_value=-90.0, max_value=90.0,
                       step=0.00001, format='%.5f', key='coordinate_lat',
                       on_change=coordinates_changed, disabled=method != 'Enter coordinates manually',
                       help='Position north or south of the equator. Negative means south.')
+    # Accept longitude between -180 and 180; editing is enabled only in manual mode.
     right.number_input('Longitude (°)', min_value=-180.0, max_value=180.0,
                        step=0.00001, format='%.5f', key='coordinate_lon',
                        on_change=coordinates_changed, disabled=method != 'Enter coordinates manually',
                        help='Position east or west of the prime meridian. Negative means west.')
     st.caption('Enter latitude from −90 to 90 and longitude from −180 to 180. Use negative values for south and west.')
+    # Read the current authoritative location for map display and data retrieval.
     lat, lon, label = st.session_state.runoff_location
     # Keep the viewport independent of the selected point.
+    # Restore the visible map center, defaulting to the selected location.
     view_center = st.session_state.get('runoff_map_center', (lat, lon))
+    # Restore the current zoom level or use the default.
     view_zoom = st.session_state.get('runoff_map_zoom', 10)
+    # Create an OpenStreetMap basemap without the previous CARTO tile dependency.
     m = folium.Map(location=[lat, lon], zoom_start=10, tiles='OpenStreetMap')
+    # Keep the selected pin in a separate map layer for dynamic updates.
     marker_layer = folium.FeatureGroup(name='Selected location')
+    # Draw a red pin and show its coordinates on hover.
     folium.Marker([lat, lon], icon=folium.Icon(color='red', icon='map-marker', prefix='fa'), tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
+    # Enable click events only in interactive map-selection mode.
     if method == 'Select on map':
         st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically while the map keeps its current view.')
+        # Handle the map component's event before the next Streamlit render.
         def map_clicked():
+            # Read the map component's saved event data.
             event = st.session_state.get('runoff_interactive_map', {}) or {}
+            # Retrieve the current visible map center, if supplied.
             center = event.get('center')
+            # Check that the event includes both coordinates before saving the viewport.
             if isinstance(center, dict) and 'lat' in center and 'lng' in center:
+                # Store the map's visible center independently of the chosen point.
                 st.session_state.runoff_map_center = (float(center['lat']), float(center['lng']))
+            # Save zoom only when the component supplies a value.
             if event.get('zoom') is not None:
+                # Store the map zoom level for the next render.
                 st.session_state.runoff_map_zoom = int(event['zoom'])
+            # Retrieve the most recent point clicked on the map.
             clicked = event.get('last_clicked')
+            # Ignore events that contain no clicked point.
             if clicked:
+                # Convert the clicked coordinates to numeric latitude and longitude.
                 point = (float(clicked['lat']), float(clicked['lng']))
+                # Avoid reprocessing an identical stored click event.
                 if point != st.session_state.get('last_map_click'):
+                    # Remember the click so later reruns do not repeat it.
                     st.session_state.last_map_click = point
+                    # Update the selected point without deliberately recentering the viewport.
                     choose_location(*point, 'Map-selected location', preserve_view=True)
+        # Render the interactive map and request click, center and zoom events.
         st_folium(m, key='runoff_interactive_map', use_container_width=True,
                   height=420, returned_objects=['last_clicked', 'center', 'zoom'],
                   feature_group_to_add=marker_layer, center=view_center, zoom=view_zoom,
                   on_change=map_clicked)
     else:
+        # Attach the pin to the preview map when click selection is disabled.
         marker_layer.add_to(m)
+        # Render a preview map without returning click events to Python.
         st_folium(m, key=f'preview_{lat}_{lon}', use_container_width=True, height=420, returned_objects=[])
     st.markdown(f'**Selected location:** {label}')
     st.write(f'Latitude: {lat:.5f}° | Longitude: {lon:.5f}°')
     st.caption('GLDAS represents modeled runoff on a 0.25-degree grid. Check the marker carefully; ocean or unavailable cells cannot be analyzed.')
+    # Require the user to verify the chosen NASA location before retrieving data.
     confirmed = st.checkbox('I confirm this is the intended analysis location', key='runoff_confirmed', help='Verify the map and coordinates before running analysis.')
+# Execute the scientific workflow only when Run analysis is pressed.
 if run:
-    st.session_state.pop('result',None)
+    # Remove obsolete state so old results or confirmations are not reused.
+    # Handle errors from this operation without crashing the interface.
     try:
+        # Display a busy indicator while retrieving and checking observations.
         with st.spinner('Retrieving and checking observations...'):
+            # Only online datasets need a user-selected date range.
             if source != 'Upload monthly CSV' and start>=end: raise ValueError('End date must follow start date.')
+            # Show or process settings for measured river discharge.
             if source.startswith('USGS'):
-                y=usgs(site,start,end); unit='ft³/s'; location=site
+                # Call hydrology.py to retrieve monthly discharge and record its unit and station.
+                meta=station_metadata(site); y=usgs(site,start,end); unit='ft³/s'; location=f"{meta['name']} ({site})"
+            # Show or process settings for modeled surface runoff.
             elif source.startswith('NASA'):
+                # Stop before NASA retrieval if the selected location has not been confirmed.
                 if not confirmed: raise ValueError('Confirm the selected location in the main panel, then click Run analysis again.')
+                # Read private Earth Engine credentials from Streamlit secrets and identify the Cloud project.
                 credentials=dict(st.secrets['earth_engine']); project=credentials.pop('ee_project',credentials.get('project_id'))
-                y=gldas(lat,lon,start,end,credentials,project,mode=='Original notebook'); unit='kg/m²/s' if mode=='Original notebook' else 'mm/day'; location=f'{lat}, {lon}'
+                # Call hydrology.py for the selected grid location; record the correct runoff unit for the mode.
+                y=gldas(lat,lon,start,end,credentials,project,mode=='Original notebook'); unit='kg/m²/s' if mode=='Original notebook' else 'mm/day'; location=f'{label} ({lat:.5f}, {lon:.5f})'; meta={'lat':lat,'lon':lon,'grid':'0.25 degree'}
             else:
+                # Require an uploaded file before attempting to read it.
                 if upload is None: raise ValueError('Upload a CSV first.')
+                # Read the CSV and normalize each date to the first day of its calendar month.
                 frame=pd.read_csv(upload); idx=pd.to_datetime(frame['date']).dt.to_period('M').dt.to_timestamp()
-                y=pd.Series(pd.to_numeric(frame['observed'],errors='raise').to_numpy(),index=idx).sort_index().asfreq('MS'); unit=unit_csv; location=upload.name
+                # Convert observations to numeric values, sort by date and establish a monthly frequency.
+                y=pd.Series(pd.to_numeric(frame['observed'],errors='raise').to_numpy(),index=idx).sort_index().asfreq('MS'); unit=unit_csv; location=upload.name; meta={}
+            # Only online datasets need a user-selected date range.
             if source != 'Upload monthly CSV':
                 # Exclude boundary months when the requested date range is partial.
+                # Discard the first month when the requested start date is not its first day.
                 if start.day != 1: y=y.iloc[1:]
+                # Discard the last month when incomplete or not yet finished.
                 if end.day != pd.Timestamp(end).days_in_month or end>=date.today(): y=y.iloc[:-1]
+            # Reject missing monthly values and negative observations before fitting.
             if y.isna().any() or (y<0).any(): raise ValueError('Missing or negative monthly observations detected. Choose a continuous valid period.')
+            # Require at least 36 training months or three seasonal cycles, whichever is larger.
             if len(y)-holdout < max(36,3*season): raise ValueError('Choose a longer history or shorter validation period.')
         # Select models using training data only, then evaluate unseen months.
+        # Split the series chronologically: earlier months train the model, recent months test it.
         train=y.iloc[:-holdout]; test=y.iloc[-holdout:]
+        # Show the progress of the candidate model search.
         bar=st.progress(0.,text='Selecting model on training data')
+        # Call forecasting.py using only the training data and update the progress bar.
         model,scores=fit_model(train,season,mode,lambda x:bar.progress(x,text='Selecting model on training data'))
+        # Predict withheld months and call evaluation.py to compare them with observations.
         validation=predict(model,holdout); results=metrics(test,validation.forecast)
         # Refit the selected specification on all available observations.
+        # Import the statistical model class for the final full-history refit.
         from statsmodels.tsa.statespace.sarimax import SARIMAX
+        # Refit the chosen model orders on all available observations after validation.
         full=SARIMAX(y,order=model.model.order,seasonal_order=model.model.seasonal_order).fit(disp=False)
+        # Generate future predictions and remove the progress indicator.
         future=predict(full,horizon); bar.empty()
-        st.session_state.result=dict(y=y,train=train,test=test,validation=validation,future=future,results=results,scores=scores,unit=unit,location=location,source=source,mode=mode,order=str(full.model.order),seasonal=str(full.model.seasonal_order),converged=bool(full.mle_retvals.get('converged',False)))
+        # Store results and metadata so switching tabs does not require a new model fit.
+        st.session_state.result=dict(y=y,train=train,test=test,validation=validation,future=future,results=results,scores=scores,unit=unit,location=location,source=source,mode=mode,order=str(full.model.order),seasonal=str(full.model.seasonal_order),metadata=meta, season=season, comparison=compare_models(train,test,validation), residuals=model.resid.iloc[max(season+1,model.loglikelihood_burn):], converged=bool(full.mle_retvals.get('converged',False)))
     except Exception as exc:
         st.error(f'Analysis failed: {exc}')
 
+# Show the completed analysis before the tabs, independently of pending settings.
+if 'result' in st.session_state:
+    r = st.session_state.result
+    with st.container(border=True):
+        st.subheader('Current analysis (last successful run)')
+        st.write(f"**{r['source']} | {r['location']}**")
+        if 'lat' in r['metadata']:
+            st.write(f"Latitude: {r['metadata']['lat']} | Longitude: {r['metadata']['lon']}")
+        if 'id' in r['metadata']:
+            st.markdown(f"[USGS station {r['metadata']['id']}](https://waterdata.usgs.gov/monitoring-location/{r['metadata']['id']}/)")
+        st.write(f"Historical period: {r['y'].index[0]:%b %Y} to {r['y'].index[-1]:%b %Y} | {len(r['y'])} months | {r['unit']}")
+        st.write(f"Forecast: {r['future'].index[0]:%b %Y} to {r['future'].index[-1]:%b %Y} | Validation: {len(r['test'])} months | SARIMA {r['order']} × {r['seasonal']}")
+        st.caption('Changing settings does not change these results until a successful new analysis.')
+
+# Create six tabs for the introduction, charts, evaluation, exports and help.
 home, history, forecast, evaluation, download, about = st.tabs(['Home','Historical analysis','Forecast','Model evaluation','Downloads','About & Help'])
+# Populate the introductory tab.
 with home:
     st.markdown('Explore monthly river discharge or surface runoff and forecast future values using seasonal ARIMA. Select a dataset and settings in the sidebar, then run the analysis. This educational tool is not an operational flood warning system.')
     st.info('USGS measures river discharge; GLDAS estimates land-surface runoff. These are different physical quantities.')
+# Display analysis outputs only after a successful run.
 if 'result' in st.session_state:
+    # Use a short name for the stored result dictionary.
     r=st.session_state.result
     st.caption(f"Displayed analysis: {r['source']} | {r['location']} | {r['mode']}")
+    # Populate the historical data tab with a chart and descriptive statistics.
     with history:
         st.markdown('Explore monthly observations and their descriptive statistics. The horizontal axis is calendar time; the vertical axis is the monthly mean of the selected variable.')
-        st.plotly_chart(historical_chart(r['y'],r['unit'],r['source']),use_container_width=True)
+        # Call visualization.py to draw the monthly historical observations.
+        st.plotly_chart(historical_chart(r['y'],r['unit'],r['source'],r['location']),use_container_width=True)
+        # Display count, mean, standard deviation, quartiles and extremes.
         st.dataframe(r['y'].describe().rename('Observed values'))
         st.caption('Count = number of months; mean = average; std = standard deviation; 25%, 50%, 75% = quartiles; min/max = smallest/largest values.')
+    # Populate the future forecast tab.
     with forecast:
         st.markdown('Predict future monthly values using the selected seasonal time-series model.')
         st.write(f"SARIMA {r['order']} × {r['seasonal']}")
+        # Warn the researcher if the final numerical fit did not converge.
         if not r['converged']: st.warning('Final model did not converge; interpret results cautiously.')
-        st.plotly_chart(chart(r['y'],r['future'],r['unit'],'Future forecast',r['source']),use_container_width=True)
-        st.plotly_chart(chart(r['y'].tail(24),r['future'],r['unit'],'Detailed forecast (last 24 observed months)',r['source']),use_container_width=True)
-        st.dataframe(r['future'])
+        # Show the full historical series alongside the forecast and uncertainty band.
+        st.plotly_chart(chart(r['y'],r['future'],r['unit'],'Future forecast' + ' | ' + r['location'],r['source']),use_container_width=True)
+        # Show a closer view using the last 24 observed months.
+        st.plotly_chart(chart(r['y'].tail(24),r['future'],r['unit'],'Detailed forecast (last 24 observed months)' + ' | ' + r['location'],r['source']),use_container_width=True)
+        # Display the numeric predictions and interval bounds.
+        table=r['future'].rename(columns={'forecast':'Predicted monthly value','lower_95':'Lower 95% model limit','upper_95':'Upper 95% model limit'}).copy(); table.index=table.index.strftime('%B %Y'); st.dataframe(table)
         st.caption('Nominal 95% model-based intervals and predictions are clipped at zero; coverage is not guaranteed.')
+    # Populate the held-out validation tab.
     with evaluation:
         st.markdown('Assess forecast accuracy on the most recent months excluded from model training. Lower MAE and RMSE are better; higher NSE is better.')
+        # Arrange the three accuracy metrics side by side.
         cols=st.columns(3)
+        # Display each accuracy measure with appropriate precision and explanatory help.
         for col,(name,value) in zip(cols,r['results'].items()): col.metric(name, f'{value:,.3f}' if name=='R² / NSE' else f'{value:,.2f}', help={'MAE':'Mean absolute error, in the observation unit.','RMSE':'Root mean squared error, in the observation unit; emphasizes large errors.','R² / NSE':'1 minus squared prediction error divided by observed variation around the validation mean. 1 is perfect; 0 equals the observed-mean reference; negative is worse.'}[name])
-        st.plotly_chart(chart(r['y'].tail(len(r['test'])+12),r['validation'],r['unit'],'Held-out validation',r['source']),use_container_width=True)
+        # Plot predictions for withheld months alongside actual observations and recent history.
+        st.plotly_chart(chart(r['y'].tail(len(r['test'])+12),r['validation'],r['unit'],'Held-out validation' + ' | ' + r['location'],r['source']),use_container_width=True)
         st.caption('Model selection excludes validation months. R² / NSE uses the held-out observed mean as reference.')
         st.caption('AIC (Akaike information criterion): lower values indicate a better fit-complexity tradeoff on the same training data. p/q are nonseasonal AR/MA orders; P/Q are seasonal AR/MA orders. Converged indicates successful numerical optimization.')
+        # Display the candidate model table for scientific inspection.
         st.dataframe(r['scores'])
+        if r['results']['R² / NSE'] < 0:
+            st.warning('Negative NSE: worse than the observed validation mean reference. Interpret forecasts cautiously.')
+        st.subheader('Comparison with simple forecasting baselines')
+        st.dataframe(r['comparison'])
+        st.caption('Baselines use training observations only. Seasonal naïve repeats the last 12 months. Coverage is empirical on the holdout only.')
+        st.subheader('Training residuals')
+        st.line_chart(r['residuals'])
+        st.caption('Residuals are in-sample errors, excluding initial model burn-in; they are not independent validation errors.')
+        if st.button('Run optional rolling validation'):
+            with st.spinner('Refitting at historical origins...'):
+                try: r['rolling'] = rolling_validation(r['y'],r['season'],r['mode'])
+                except Exception as exc: st.error(f'Rolling validation failed: {exc}')
+        if 'rolling' in r: st.dataframe(r['rolling'])
+    # Prepare reproducible exports of the completed analysis.
     with download:
         st.markdown('Download historical observations, forecasts, validation results, candidate models, accuracy metrics, metadata and an interactive HTML chart.')
+        # Create an in-memory file so the server need not write a temporary archive to disk.
         buffer=io.BytesIO()
+        # Build a compressed ZIP archive in memory.
         with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED) as z:
+            # Export historical data, forecasts, validation pairs, candidate models and metrics as CSV
+            # files.
             for name,data in [('historical',r['y']),('forecast',r['future']),('validation',r['validation'].join(r['test'].rename('observed'))),('candidate_models',r['scores']),('metrics',pd.Series(r['results']))]: z.writestr(name+'.csv',data.to_csv())
-            z.writestr('forecast.html',chart(r['y'],r['future'],r['unit'],'Future forecast',r['source']).to_html())
-            z.writestr('metadata.txt','\n'.join(f'{k}: {r[k]}' for k in ['source','location','unit','mode','order','seasonal','converged']))
+            # Export a standalone interactive chart in HTML format.
+            z.writestr('forecast.html',chart(r['y'],r['future'],r['unit'],'Future forecast' + ' | ' + r['location'],r['source']).to_html())
+            # Record the source, location, unit, model orders and convergence status.
+            z.writestr('baseline_comparison.csv',r['comparison'].to_csv())
+            z.writestr('training_residuals.csv',r['residuals'].to_csv())
+            if 'rolling' in r: z.writestr('rolling_validation.csv',r['rolling'].to_csv(index=False))
+            z.writestr('metadata.txt','\n'.join(f'{k}: {r[k]}' for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season']))
+        # Offer the completed ZIP file to the user.
         st.download_button('Download analysis ZIP',buffer.getvalue(),'HydroForecast_results.zip','application/zip')
 else:
+    # Show guidance in output tabs until an analysis has been completed.
     for tab in [history,forecast,evaluation,download]:
         with tab: st.info('Run an analysis to view results.')
+# Render the built-in user manual, scientific definitions, limitations and credits.
 with about:
+    # Render the following multiline content as formatted interface text or HTML.
     st.markdown("""### About HydroForecast
 HydroForecast explores historical monthly hydrological observations and uses Seasonal Autoregressive Integrated Moving Average (SARIMA) models to forecast future values. It is an educational and research tool, not a flood warning system.
 

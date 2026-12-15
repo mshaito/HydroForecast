@@ -46,3 +46,14 @@ Latitude (°) and Longitude (°) are visible side by side for every NASA locatio
 ### Mobile guidance and basemap update
 
 On screens up to 768 pixels wide, a note below the introduction explains how to open Analysis settings using the top-left double-chevron (>>). The interactive map uses OpenStreetMap standard tiles instead of CARTO, avoiding the CARTO API key requirement. Standard tiles are subject to the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+
+
+## Version 1.2 update
+
+USGS station selection is now in the main panel. Enter a station ID, search for a city, or click a map to define a search center. Click Find nearby streamflow stations, choose a real gauge from the map or list, and click Use selected station. Check station details before running. Discovery searches a half-degree bounding box in each direction and returns up to 50 gauges; historical availability must still be checked by running the analysis. The current analysis summary identifies the last successful run above the tabs, even if pending settings change.
+
+Evaluation includes naïve and annual seasonal naïve baselines, empirical holdout interval coverage, training residuals and optional rolling validation (up to three origins, six months each, with model reselection). Rolling validation may be expensive. Negative NSE is a warning, not evidence of a software failure. Downloads include comparison and residual CSVs and rolling results if calculated.
+
+No additional dependencies beyond the included requirements are needed. Live USGS, Earth Engine and browser integration have not been verified for this release. Never commit service account keys.
+
+References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy.html
