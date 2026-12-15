@@ -171,15 +171,36 @@ if source.startswith('USGS'):
             except Exception as exc: st.error(str(exc)); st.session_state.gauges = []
         gauges = st.session_state.get('gauges', [])
         if gauges:
-            # Each marker represents an actual USGS station; dropdown is an accessible alternative.
-            gm = folium.Map(location=[gauges[0]['lat'],gauges[0]['lon']],zoom_start=8,tiles='OpenStreetMap')
-            for g in gauges:
-                folium.Marker([g['lat'],g['lon']],tooltip=g['id']).add_to(gm)
-            event = st_folium(gm,key='usgs_gauges',height=350,returned_objects=['last_object_clicked_tooltip'])
-            clicked = event.get('last_object_clicked_tooltip')
+            # Vector circles do not depend on external marker icon images or fonts.
+            # Keep the station ID in the tooltip event and show the full name in a popup.
             ids = [g['id'] for g in gauges]
-            selected = st.selectbox('Available stations',ids,index=ids.index(clicked) if clicked in ids else 0,format_func=lambda x: next(g['name']+' ('+x+')' for g in gauges if g['id']==x))
-            if st.button('Use selected station'): site = clicked if clicked in ids else selected
+            lookup = {g['id']: g for g in gauges}
+            gm = folium.Map(location=[gauges[0]['lat'], gauges[0]['lon']], zoom_start=8, tiles='OpenStreetMap')
+            for g in gauges:
+                color = '#d62728' if g['id'] == site else '#1769aa'
+                folium.CircleMarker([g['lat'], g['lon']], radius=7, color=color,
+                                    fill=True, fill_color=color, fill_opacity=0.85,
+                                    tooltip=g['id'], popup=folium.Popup(str(g['name']) + ' (' + g['id'] + ')')).add_to(gm)
+            st.caption('Blue circles: available stations. Red circle: selected station. Click a circle or choose a station from the list below.')
+            # Use a stable key for this search result set and ignore previously handled clicks.
+            map_key = 'usgs_gauges_' + '_'.join(ids)
+            event = st_folium(gm, key=map_key, height=420, use_container_width=True,
+                              returned_objects=['last_object_clicked_tooltip']) or {}
+            clicked = event.get('last_object_clicked_tooltip')
+            choice_key = 'gauge_choice_' + map_key
+            if clicked in ids and (map_key, clicked) != st.session_state.get('last_gauge_click'):
+                st.session_state.last_gauge_click = (map_key, clicked)
+                st.session_state[choice_key] = clicked
+                site = clicked
+                st.session_state.selected_site = site
+                st.session_state.checked_station = lookup[site]
+                st.rerun()
+            selected = st.selectbox('Available stations', ids, index=ids.index(site) if site in ids else 0,
+                                    key=choice_key, format_func=lambda x: lookup[x]['name'] + ' (' + x + ')')
+            if st.button('Use selected station'):
+                st.session_state.selected_site = selected
+                st.session_state.checked_station = lookup[selected]
+                st.rerun()
         else: st.caption('Search for stations to populate the map and list.')
     st.session_state.selected_site = site
     st.write(f'Selected station ID: {site}')
@@ -274,7 +295,7 @@ if source.startswith('NASA'):
     # Keep the selected pin in a separate map layer for dynamic updates.
     marker_layer = folium.FeatureGroup(name='Selected location')
     # Draw a red pin and show its coordinates on hover.
-    folium.Marker([lat, lon], icon=folium.Icon(color='red', icon='map-marker', prefix='fa'), tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
+    folium.CircleMarker([lat, lon], radius=8, color='red', fill=True, fill_opacity=0.85, tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
     # Enable click events only in interactive map-selection mode.
     if method == 'Select on map':
         st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically while the map keeps its current view.')
