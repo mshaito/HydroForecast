@@ -5,5 +5,6 @@ statsmodels>=0.14,<0.15
 plotly>=5.24,<7
 requests>=2.32,<3
 earthengine-api>=1.4,<2
-folium
-streamlit-folium
+
+folium>=0.17,<1
+streamlit-folium>=0.23,<1

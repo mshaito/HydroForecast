@@ -17,6 +17,26 @@ st.title('HydroForecast')
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
 st.write("Explore historical river discharge and surface runoff, forecast future hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
 st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
+# Show sidebar guidance on narrow screens only (phones and small tablets).
+st.markdown("""
+<style>
+.hydro-mobile-note { display: none; }
+@media (max-width: 768px) {
+    .hydro-mobile-note {
+        display: block;
+        padding: 0.8rem 1rem;
+        margin: 0.5rem 0 1rem;
+        border: 1px solid #80a9d6;
+        border-radius: 0.5rem;
+    }
+}
+</style>
+<div class="hydro-mobile-note" role="note">
+<strong>Using a mobile device?</strong> Tap the &gt;&gt; (double-chevron)
+icon in the upper-left corner to open the Analysis settings menu.
+</div>
+""", unsafe_allow_html=True)
+
 # Store the confirmed location independently of widget reruns.
 if 'runoff_location' not in st.session_state:
     st.session_state.runoff_location = (32.78, -96.80, 'Dallas, Texas, USA (default)')
@@ -111,7 +131,7 @@ if source.startswith('NASA'):
                        help='Position east or west of the prime meridian. Negative means west.')
     st.caption('Enter latitude from −90 to 90 and longitude from −180 to 180. Use negative values for south and west.')
     lat, lon, label = st.session_state.runoff_location
-    m = folium.Map(location=[lat, lon], zoom_start=10, tiles='CartoDB positron')
+    m = folium.Map(location=[lat, lon], zoom_start=10, tiles='OpenStreetMap')
     folium.CircleMarker([lat, lon], radius=8, color='red', fill=True, fill_opacity=.85, tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(m)
     if method == 'Select on map':
         st.caption('Click a location on the map to move the red marker.')
