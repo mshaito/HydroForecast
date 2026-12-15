@@ -144,7 +144,7 @@ if source.startswith('USGS'):
     method = st.radio('Station selection method', ['Enter station ID', 'Search by city', 'Select station on map'], horizontal=True)
     # Invalidate station searches whenever the selection method changes.
     def clear_station_search():
-        for key in ('gauges', 'usgs_search_center', 'selected_site', 'checked_station', 'last_gauge_click'):
+        for key in ('gauges', 'usgs_search_center', 'selected_site', 'checked_station', 'last_gauge_click', 'usgs_station_notice'):
             st.session_state.pop(key, None)
         st.session_state.usgs_search_revision = st.session_state.get('usgs_search_revision', 0) + 1
     if st.session_state.get('usgs_method') != method:
@@ -156,6 +156,7 @@ if source.startswith('USGS'):
         site = st.text_input('USGS station ID', site).strip()
     else:
         # Search around a city or a user-selected map center; limit the geographic query.
+        unsupported_country = False
         if method == 'Search by city':
             city = st.text_input('City or place', 'Dallas')
             # Never retain stations or city matches from a different query.
@@ -176,6 +177,9 @@ if source.startswith('USGS'):
             if places:
                 place = st.selectbox('Matching city', places, format_func=lambda x: ', '.join(str(x.get(k,'')) for k in ['name','admin1','country']))
                 center = (place['latitude'], place['longitude'])
+                # Do not query the USGS network for cities outside its usual coverage.
+                country_code = str(place.get('country_code', '')).upper()
+                unsupported_country = bool(country_code and country_code not in {'US','PR','VI','GU','AS','MP','UM'})
             else: center = None
         else:
             # Click the overview map to define a search area, then retrieve real gauges.
@@ -189,12 +193,28 @@ if source.startswith('USGS'):
         if st.session_state.get('usgs_search_center') != center:
             clear_station_search()
             st.session_state.usgs_search_center = center
-        if st.button('Find nearby streamflow stations', disabled=center is None):
+        alternative = 'Select NASA GLDAS-2 runoff for modeled land runoff, or upload a monthly CSV of local streamflow observations.'
+        if unsupported_country:
+            st.warning('USGS streamflow station search is not supported for this country. ' + alternative)
+        if st.button('Find nearby streamflow stations', disabled=center is None or unsupported_country):
             clear_station_search()
             st.session_state.usgs_search_center = center
-            try: st.session_state.gauges = nearby_stations(*center)
-            except Exception as exc: st.error(str(exc)); st.session_state.gauges = []
-        gauges = st.session_state.get('gauges', []) if center is not None else []
+            try:
+                st.session_state.gauges = nearby_stations(*center)
+                if not st.session_state.gauges:
+                    st.session_state.usgs_station_notice = 'No USGS streamflow stations found in this search area. Try another location. ' + alternative
+            except requests.exceptions.HTTPError as exc:
+                st.session_state.gauges = []
+                if exc.response is not None and exc.response.status_code == 404:
+                    st.session_state.usgs_station_notice = 'No USGS streamflow stations were returned for this area. ' + alternative
+                else:
+                    st.session_state.usgs_station_notice = 'USGS station search is temporarily unavailable. Please try again later.'
+            except Exception:
+                st.session_state.gauges = []
+                st.session_state.usgs_station_notice = 'Unable to retrieve USGS stations. Please try again later.'
+        if st.session_state.get('usgs_station_notice') and not unsupported_country:
+            st.warning(st.session_state.usgs_station_notice)
+        gauges = st.session_state.get('gauges', []) if center is not None and not unsupported_country else []
         site = st.session_state.get('selected_site', '')
         if site not in [g['id'] for g in gauges]:
             site = ''
@@ -216,7 +236,7 @@ if source.startswith('USGS'):
                               returned_objects=['last_object_clicked_tooltip']) or {}
             clicked = event.get('last_object_clicked_tooltip')
             choice_key = 'gauge_choice_' + map_key
-            if clicked in ids and (map_key, clicked) != st.session_state.get('last_gauge_click'):
+            if clicked in ids and (map_key, clicked) != st.session_state.get('last_gauge_click', 'usgs_station_notice'):
                 st.session_state.last_gauge_click = (map_key, clicked)
                 st.session_state[choice_key] = clicked
                 site = clicked
