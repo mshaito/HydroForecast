@@ -64,6 +64,11 @@ if 'runoff_location' not in st.session_state:
     # Store Dallas as latitude, longitude and human-readable label.
     st.session_state.runoff_location = (32.78, -96.80, 'Dallas, Texas, USA (default)')
 
+def map_pin(color):
+    """Draw a self-contained map pin without external icon images or fonts."""
+    return folium.DivIcon(icon_size=(22, 30), icon_anchor=(11, 29),
+        class_name='hydro-map-pin', html=f'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="30" viewBox="0 0 22 30"><path d="M11 29 C8 23 1 16 1 11 A10 10 0 0 1 21 11 C21 16 14 23 11 29Z" fill="{color}" stroke="white" stroke-width="1.5"/><circle cx="11" cy="11" r="3.5" fill="white"/></svg>')
+
 @st.cache_data(ttl=3600, show_spinner=False)
 # Translate a place name into geographic coordinates using Open-Meteo geocoding.
 def search_places(query):
@@ -219,17 +224,16 @@ if source.startswith('USGS'):
         if site not in [g['id'] for g in gauges]:
             site = ''
         if gauges:
-            # Vector circles do not depend on external marker icon images or fonts.
+            # Inline SVG pins do not depend on external marker icon images or fonts.
             # Keep the station ID in the tooltip event and show the full name in a popup.
             ids = [g['id'] for g in gauges]
             lookup = {g['id']: g for g in gauges}
             gm = folium.Map(location=[gauges[0]['lat'], gauges[0]['lon']], zoom_start=8, tiles='OpenStreetMap')
             for g in gauges:
                 color = '#d62728' if g['id'] == site else '#1769aa'
-                folium.CircleMarker([g['lat'], g['lon']], radius=5, color=color,
-                                    fill=True, fill_color=color, fill_opacity=0.85,
+                folium.Marker([g['lat'], g['lon']], icon=map_pin(color),
                                     tooltip=g['id'], popup=folium.Popup(str(g['name']) + ' (' + g['id'] + ')')).add_to(gm)
-            st.caption('Blue circles: available stations. Red circle: selected station. Click a circle or choose a station from the list below.')
+            st.caption('Blue pins: available stations. Red pin: selected station. Click a pin or choose a station from the list below.')
             # Use a stable key for this search result set and ignore previously handled clicks.
             map_key = 'usgs_gauges_' + str(st.session_state.get('usgs_search_revision', 0)) + '_' + '_'.join(ids)
             event = st_folium(gm, key=map_key, height=420, use_container_width=True,
@@ -343,7 +347,7 @@ if source.startswith('NASA'):
     # Keep the selected pin in a separate map layer for dynamic updates.
     marker_layer = folium.FeatureGroup(name='Selected location')
     # Draw a red pin and show its coordinates on hover.
-    folium.CircleMarker([lat, lon], radius=8, color='red', fill=True, fill_opacity=0.85, tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
+    folium.Marker([lat, lon], icon=map_pin('#d62728'), tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
     # Enable click events only in interactive map-selection mode.
     if method == 'Select on map':
         st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically while the map keeps its current view.')
