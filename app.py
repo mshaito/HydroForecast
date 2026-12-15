@@ -11,6 +11,7 @@ import pandas as pd
 from datetime import date
 # Create in-memory files for downloads.
 import io, zipfile
+from html import escape
 # Retrieve information from remote web services.
 import requests
 # Build interactive geographic maps.
@@ -149,7 +150,7 @@ if source.startswith('USGS'):
     method = st.radio('Station selection method', ['Enter station ID', 'Search by city', 'Select station on map'], horizontal=True)
     # Invalidate station searches whenever the selection method changes.
     def clear_station_search():
-        for key in ('gauges', 'usgs_search_center', 'selected_site', 'checked_station', 'last_gauge_click', 'usgs_station_notice'):
+        for key in ('gauges', 'usgs_search_center', 'selected_site', 'checked_station', 'last_gauge_click', 'usgs_station_notice', 'usgs_station_view'):
             st.session_state.pop(key, None)
         st.session_state.usgs_search_revision = st.session_state.get('usgs_search_revision', 0) + 1
     if st.session_state.get('usgs_method') != method:
@@ -224,32 +225,44 @@ if source.startswith('USGS'):
         if site not in [g['id'] for g in gauges]:
             site = ''
         if gauges:
-            # Inline SVG pins do not depend on external marker icon images or fonts.
-            # Keep the station ID in the tooltip event and show the full name in a popup.
+            # Match marker clicks by coordinates or the complete station tooltip.
             ids = [g['id'] for g in gauges]
             lookup = {g['id']: g for g in gauges}
-            gm = folium.Map(location=[gauges[0]['lat'], gauges[0]['lon']], zoom_start=8, tiles='OpenStreetMap')
+            labels = {g['id']: escape(str(g['name'])) + ' (' + g['id'] + ')' for g in gauges}
+            base_key = 'usgs_gauges_' + str(st.session_state.get('usgs_search_revision', 0))
+            choice_key = 'gauge_choice_' + base_key
+            # Rebuild the map when selection changes so the red icon is actually rendered.
+            map_key = base_key + '_' + (site or 'none')
+            view = st.session_state.get('usgs_station_view', {})
+            gm = folium.Map(location=view.get('center', center), zoom_start=view.get('zoom', 9), tiles='OpenStreetMap')
             for g in gauges:
                 color = '#d62728' if g['id'] == site else '#1769aa'
                 folium.Marker([g['lat'], g['lon']], icon=map_pin(color),
-                                    tooltip=g['id'], popup=folium.Popup(str(g['name']) + ' (' + g['id'] + ')')).add_to(gm)
+                              tooltip=labels[g['id']], popup=folium.Popup(labels[g['id']]),
+                              z_index_offset=1000 if g['id'] == site else 0).add_to(gm)
             st.caption('Blue pins: available stations. Red pin: selected station. Click a pin or choose a station from the list below.')
-            # Use a stable key for this search result set and ignore previously handled clicks.
-            map_key = 'usgs_gauges_' + str(st.session_state.get('usgs_search_revision', 0)) + '_' + '_'.join(ids)
             event = st_folium(gm, key=map_key, height=420, use_container_width=True,
-                              returned_objects=['last_object_clicked_tooltip']) or {}
-            clicked = event.get('last_object_clicked_tooltip')
-            choice_key = 'gauge_choice_' + map_key
-            if clicked in ids and (map_key, clicked) != st.session_state.get('last_gauge_click', 'usgs_station_notice'):
-                st.session_state.last_gauge_click = (map_key, clicked)
+                              returned_objects=['last_object_clicked_tooltip', 'last_object_clicked', 'center', 'zoom']) or {}
+            clicked_label = event.get('last_object_clicked_tooltip')
+            clicked = next((i for i in ids if labels[i] == clicked_label or i == clicked_label), None)
+            point = event.get('last_object_clicked')
+            if clicked is None and point:
+                nearest = min(gauges, key=lambda g: (g['lat']-point['lat'])**2 + (g['lon']-point['lng'])**2)
+                if abs(nearest['lat']-point['lat']) < 0.00001 and abs(nearest['lon']-point['lng']) < 0.00001:
+                    clicked = nearest['id']
+            if clicked in ids and clicked != site:
+                # Preserve the current map view and synchronize the list before rerendering.
+                c = event.get('center')
+                if isinstance(c, dict) and 'lat' in c and 'lng' in c:
+                    st.session_state.usgs_station_view = {'center': [c['lat'], c['lng']], 'zoom': event.get('zoom') or 9}
                 st.session_state[choice_key] = clicked
-                site = clicked
-                st.session_state.selected_site = site
-                st.session_state.checked_station = lookup[site]
+                st.session_state.selected_site = clicked
+                st.session_state.checked_station = lookup[clicked]
                 st.rerun()
-            selected = st.selectbox('Available stations', ids, index=ids.index(site) if site in ids else 0,
-                                    key=choice_key, format_func=lambda x: lookup[x]['name'] + ' (' + x + ')')
-            if st.button('Use selected station'):
+            selected = st.selectbox('Available stations', ids, index=ids.index(site) if site in ids else None,
+                                    placeholder='Choose a monitoring station', key=choice_key,
+                                    format_func=lambda x: lookup[x]['name'] + ' (' + x + ')')
+            if st.button('Use selected station', disabled=selected is None):
                 st.session_state.selected_site = selected
                 st.session_state.checked_station = lookup[selected]
                 st.rerun()
@@ -260,7 +273,10 @@ if source.startswith('USGS'):
         try: st.session_state.checked_station = station_metadata(site)
         except Exception as exc: st.error(str(exc))
     checked = st.session_state.get('checked_station', {})
-    if checked.get('id') == site: st.write(checked['name'], checked['lat'], checked['lon'])
+    if checked.get('id') == site:
+        st.write(f"**Selected station:** {checked['name']} ({site})")
+        st.write(f"Latitude: {checked['lat']:.5f}° | Longitude: {checked['lon']:.5f}°")
+        st.markdown(f'[Official USGS station information](https://waterdata.usgs.gov/monitoring-location/{site}/)')
 
 # Show the geographic selection panel only for NASA runoff.
 if source.startswith('NASA'):
