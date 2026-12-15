@@ -49,11 +49,14 @@ def search_places(query):
     response.raise_for_status()
     return response.json().get('results', [])
 
-def choose_location(lat, lon, label):
+def choose_location(lat, lon, label, preserve_view=False):
     """Update the single source of truth for the map and analysis."""
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError('Coordinates are outside valid geographic ranges.')
     st.session_state.runoff_location = (float(lat), float(lon), label)
+    if not preserve_view:
+        st.session_state.runoff_map_center = (float(lat), float(lon))
+        st.session_state.runoff_map_zoom = 10
     st.session_state.pop('result', None)
     st.session_state.pop('confirmed_location', None)
     st.session_state.pop('runoff_confirmed', None)
@@ -131,22 +134,30 @@ if source.startswith('NASA'):
                        help='Position east or west of the prime meridian. Negative means west.')
     st.caption('Enter latitude from −90 to 90 and longitude from −180 to 180. Use negative values for south and west.')
     lat, lon, label = st.session_state.runoff_location
+    # Keep the viewport independent of the selected point.
+    view_center = st.session_state.get('runoff_map_center', (lat, lon))
+    view_zoom = st.session_state.get('runoff_map_zoom', 10)
     m = folium.Map(location=[lat, lon], zoom_start=10, tiles='OpenStreetMap')
     marker_layer = folium.FeatureGroup(name='Selected location')
     folium.Marker([lat, lon], icon=folium.Icon(color='red', icon='map-marker', prefix='fa'), tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
     if method == 'Select on map':
-        st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically.')
+        st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically while the map keeps its current view.')
         def map_clicked():
             event = st.session_state.get('runoff_interactive_map', {}) or {}
+            center = event.get('center')
+            if isinstance(center, dict) and 'lat' in center and 'lng' in center:
+                st.session_state.runoff_map_center = (float(center['lat']), float(center['lng']))
+            if event.get('zoom') is not None:
+                st.session_state.runoff_map_zoom = int(event['zoom'])
             clicked = event.get('last_clicked')
             if clicked:
                 point = (float(clicked['lat']), float(clicked['lng']))
                 if point != st.session_state.get('last_map_click'):
                     st.session_state.last_map_click = point
-                    choose_location(*point, 'Map-selected location')
+                    choose_location(*point, 'Map-selected location', preserve_view=True)
         st_folium(m, key='runoff_interactive_map', use_container_width=True,
-                  height=420, returned_objects=['last_clicked'],
-                  feature_group_to_add=marker_layer, center=(lat, lon),
+                  height=420, returned_objects=['last_clicked', 'center', 'zoom'],
+                  feature_group_to_add=marker_layer, center=view_center, zoom=view_zoom,
                   on_change=map_clicked)
     else:
         marker_layer.add_to(m)
