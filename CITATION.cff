@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Please cite this software and acknowledge the original H2I Lab notebook."
 title: HydroForecast
-version: 1.0.0
+version: 1.1.0
 type: software
 authors:
   - family-names: Shaito

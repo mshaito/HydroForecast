@@ -1,4 +1,4 @@
-# HydroForecast v1.0
+# HydroForecast v1.1
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -32,3 +32,6 @@ Fast mode searches 16 models, Advanced 81, Original notebook 256. Original mode 
 - https://developers.google.com/earth-engine/datasets/catalog/NASA_GLDAS_V022_CLSM_G025_DA1D
 - https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html
 - https://docs.streamlit.io/
+
+## v1.1 usability update
+Expanded in-app instructions, sidebar help icons, metric definitions, physical axis labels, and detailed forecast and validation charts. Model search and CPU requirements are unchanged.
