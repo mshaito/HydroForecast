@@ -10,7 +10,10 @@ from visualization import chart, historical_chart
 
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 st.title('HydroForecast')
-st.caption('Interactive streamflow and surface runoff forecasting | v1.1')
+# Match the ClimateWise header and preserve original notebook attribution.
+st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
+st.write("Explore historical river discharge and surface runoff, forecast future hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
+st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
 with st.sidebar:
     st.header('Analysis settings')
     source = st.radio('Data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
