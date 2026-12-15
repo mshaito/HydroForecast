@@ -98,16 +98,43 @@ def _site_rows(**params):
     response = requests.get('https://waterservices.usgs.gov/nwis/site/', params={'format':'rdb', **params}, timeout=40)
     response.raise_for_status()
     frame = pd.read_csv(io.StringIO(response.text), sep='\t', comment='#', dtype=str).iloc[1:]
-    return [{'id':r.site_no,'name':r.station_nm,'lat':float(r.dec_lat_va),'lon':float(r.dec_long_va)} for r in frame.itertuples() if pd.notna(r.dec_lat_va) and pd.notna(r.dec_long_va)]
+    # Keep optional metadata as text; missing fields must not be interpreted as zero.
+    rows = []
+    for r in frame.to_dict('records'):
+        if pd.isna(r.get('dec_lat_va')) or pd.isna(r.get('dec_long_va')):
+            continue
+        item = {'id': r['site_no'], 'name': r['station_nm'],
+                'lat': float(r['dec_lat_va']), 'lon': float(r['dec_long_va'])}
+        for key in ('drain_area_va', 'alt_va', 'alt_datum_cd', 'huc_cd', 'site_tp_cd'):
+            value = r.get(key)
+            item[key] = str(value) if pd.notna(value) and str(value).strip() else None
+        rows.append(item)
+    return rows
 
 
 def station_metadata(site):
     """Verify a station identifier and return its official name and coordinates."""
     if not site.isdigit() or not 8 <= len(site) <= 15:
         raise ValueError('Enter a valid numeric USGS station ID, preserving leading zeros.')
-    rows = _site_rows(sites=site)
+    rows = _site_rows(sites=site, siteOutput="expanded")
     if not rows: raise ValueError('USGS station not found.')
-    return rows[0]
+    result = rows[0]
+    # The series catalog describes the record dates, not continuous data coverage.
+    try:
+        import io
+        response = requests.get('https://waterservices.usgs.gov/nwis/site/',
+            params={'format': 'rdb', 'sites': site, 'seriesCatalogOutput': 'true',
+                    'parameterCd': '00060'}, timeout=20)
+        response.raise_for_status()
+        catalog = pd.read_csv(io.StringIO(response.text), sep='\t', comment='#', dtype=str).iloc[1:]
+        daily = catalog[(catalog['data_type_cd'] == 'dv') & (catalog['parm_cd'] == '00060') & (catalog['stat_cd'] == '00003')]
+        if not daily.empty:
+            result['record_start'] = daily['begin_date'].dropna().min()
+            result['record_end'] = daily['end_date'].dropna().max()
+    except (requests.RequestException, ValueError, KeyError):
+        # Optional catalog failure must not prevent use of a verified station.
+        pass
+    return result
 
 
 def nearby_stations(lat, lon):

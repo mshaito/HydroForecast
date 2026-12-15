@@ -283,15 +283,40 @@ if source.startswith('USGS'):
                 st.rerun()
         else: st.caption('No station pins to display. Choose another search area or retry the station search.')
     st.session_state.selected_site = site
-    st.write(f'Selected station ID: {site}' if site else 'No station selected. Choose a valid station before running analysis.')
-    if st.button('Check station details', disabled=not site):
-        try: st.session_state.checked_station = station_metadata(site)
-        except Exception as exc: st.error(str(exc))
-    checked = st.session_state.get('checked_station', {})
-    if checked.get('id') == site:
-        st.write(f"**Selected station:** {checked['name']} ({site})")
-        st.write(f"Latitude: {checked['lat']:.5f}° | Longitude: {checked['lon']:.5f}°")
-        st.markdown(f'[Official USGS station information](https://waterdata.usgs.gov/monitoring-location/{site}/)')
+    # Retrieve full station metadata automatically, once per selected station per session.
+    if not site:
+        st.caption('No station selected. Choose a valid station before running analysis.')
+    else:
+        @st.cache_data(ttl=3600, show_spinner=False)
+        def cached_station_details(station_id):
+            return station_metadata(station_id)
+
+        checked = st.session_state.get('checked_station', {})
+        try:
+            with st.spinner('Retrieving USGS station details...'):
+                checked = cached_station_details(site)
+            st.session_state.checked_station = checked
+        except Exception:
+            st.warning('Full station details could not be retrieved. Check the station ID or try again later.')
+        if checked.get('id') == site:
+            st.write(f"**Selected station:** {checked['name']} ({site})")
+            st.write(f"Latitude: {checked['lat']:.5f}° | Longitude: {checked['lon']:.5f}°")
+            # Show optional fields without inventing values or implying continuous records.
+            with st.expander('Station details', expanded=True):
+                def available(key, unit=''):
+                    value = checked.get(key)
+                    return f'{value}{unit}' if pd.notna(value) and str(value).strip() else 'Not available'
+                st.write('**Data provider:** USGS')
+                st.write('**Variable requested:** Daily mean river discharge (00060), aggregated monthly')
+                st.write('**Measurement unit:** ft³/s')
+                st.write('**Drainage area:** ' + available('drain_area_va', ' mi²'))
+                st.write('**Station elevation:** ' + available('alt_va', ' ft'))
+                st.write('**Elevation datum:** ' + available('alt_datum_cd'))
+                st.write('**Hydrologic unit code:** ' + available('huc_cd'))
+                st.write('**First cataloged daily mean discharge date:** ' + available('record_start'))
+                st.write('**Last cataloged daily mean discharge date:** ' + available('record_end'))
+                st.caption('Catalog dates do not guarantee continuous observations or current monitoring status.')
+        st.markdown(f'[Official USGS station information](https://waterdata.usgs.gov/monitoring-location/{site}/)' if site.isdigit() else 'Enter a numeric USGS station ID.')
 
 # Show the geographic selection panel only for NASA runoff.
 if source.startswith('NASA'):
