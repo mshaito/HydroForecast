@@ -123,23 +123,33 @@ if source.startswith('NASA'):
     left, right = st.columns(2)
     left.number_input('Latitude (°)', min_value=-90.0, max_value=90.0,
                       step=0.00001, format='%.5f', key='coordinate_lat',
-                      on_change=coordinates_changed,
+                      on_change=coordinates_changed, disabled=method != 'Enter coordinates manually',
                       help='Position north or south of the equator. Negative means south.')
     right.number_input('Longitude (°)', min_value=-180.0, max_value=180.0,
                        step=0.00001, format='%.5f', key='coordinate_lon',
-                       on_change=coordinates_changed,
+                       on_change=coordinates_changed, disabled=method != 'Enter coordinates manually',
                        help='Position east or west of the prime meridian. Negative means west.')
     st.caption('Enter latitude from −90 to 90 and longitude from −180 to 180. Use negative values for south and west.')
     lat, lon, label = st.session_state.runoff_location
     m = folium.Map(location=[lat, lon], zoom_start=10, tiles='OpenStreetMap')
-    folium.CircleMarker([lat, lon], radius=8, color='red', fill=True, fill_opacity=.85, tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(m)
+    marker_layer = folium.FeatureGroup(name='Selected location')
+    folium.Marker([lat, lon], icon=folium.Icon(color='red', icon='map-marker', prefix='fa'), tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(marker_layer)
     if method == 'Select on map':
-        st.caption('Click a location on the map to move the red marker.')
-        event = st_folium(m, key=f'runoff_map_{lat}_{lon}', use_container_width=True, height=420, returned_objects=['last_clicked'])
-        clicked = event.get('last_clicked')
-        if clicked and (abs(clicked['lat']-lat)>1e-6 or abs(clicked['lng']-lon)>1e-6):
-            st.session_state.pending_map_location = (clicked['lat'], clicked['lng'], 'Map-selected location'); st.rerun()
+        st.info('Click or tap anywhere on the map to select a location. The red pin and coordinates update automatically.')
+        def map_clicked():
+            event = st.session_state.get('runoff_interactive_map', {}) or {}
+            clicked = event.get('last_clicked')
+            if clicked:
+                point = (float(clicked['lat']), float(clicked['lng']))
+                if point != st.session_state.get('last_map_click'):
+                    st.session_state.last_map_click = point
+                    choose_location(*point, 'Map-selected location')
+        st_folium(m, key='runoff_interactive_map', use_container_width=True,
+                  height=420, returned_objects=['last_clicked'],
+                  feature_group_to_add=marker_layer, center=(lat, lon),
+                  on_change=map_clicked)
     else:
+        marker_layer.add_to(m)
         st_folium(m, key=f'preview_{lat}_{lon}', use_container_width=True, height=420, returned_objects=[])
     st.markdown(f'**Selected location:** {label}')
     st.write(f'Latitude: {lat:.5f}° | Longitude: {lon:.5f}°')
