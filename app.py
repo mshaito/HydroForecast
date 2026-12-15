@@ -190,11 +190,16 @@ if source.startswith('USGS'):
         else:
             # Click the overview map to define a search area, then retrieve real gauges.
             center = st.session_state.get('usgs_center', (32.78,-96.80))
+            st.caption('Click an area on this map to set the search center. Nearby monitoring stations will appear on the station map below.')
             overview = folium.Map(location=center, zoom_start=7, tiles='OpenStreetMap')
-            event = st_folium(overview, key='usgs_area', height=300, returned_objects=['last_clicked'])
+            folium.Marker(center, icon=map_pin('#666666'), tooltip='Search center (not a monitoring station)').add_to(overview)
+            event = st_folium(overview, key='usgs_area_' + str(center), height=300, returned_objects=['last_clicked'])
             click = event.get('last_clicked')
             if click:
-                center = (click['lat'],click['lng']); st.session_state.usgs_center = center
+                new_center = (click['lat'], click['lng'])
+                if new_center != center:
+                    st.session_state.usgs_center = new_center
+                    st.rerun()
             st.caption(f'Search center: {center[0]:.4f}, {center[1]:.4f}')
         if st.session_state.get('usgs_search_center') != center:
             clear_station_search()
@@ -202,7 +207,10 @@ if source.startswith('USGS'):
         alternative = 'Select NASA GLDAS-2 runoff for modeled land runoff, or upload a monthly CSV of local streamflow observations.'
         if unsupported_country:
             st.warning('USGS streamflow station search is not supported for this country. ' + alternative)
-        if st.button('Find nearby streamflow stations', disabled=center is None or unsupported_country):
+        search_requested = st.button('Find nearby streamflow stations', disabled=center is None or unsupported_country)
+        # Automatically discover stations on first opening map mode and after changing its search center.
+        auto_search = method == 'Select station on map' and 'gauges' not in st.session_state
+        if search_requested or auto_search:
             clear_station_search()
             st.session_state.usgs_search_center = center
             try:
@@ -266,7 +274,7 @@ if source.startswith('USGS'):
                 st.session_state.selected_site = selected
                 st.session_state.checked_station = lookup[selected]
                 st.rerun()
-        else: st.caption('Search for stations to populate the map and list.')
+        else: st.caption('No station pins to display. Choose another search area or retry the station search.')
     st.session_state.selected_site = site
     st.write(f'Selected station ID: {site}' if site else 'No station selected. Choose a valid station before running analysis.')
     if st.button('Check station details', disabled=not site):
