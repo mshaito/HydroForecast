@@ -35,7 +35,7 @@ st.title('HydroForecast')
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
 # Introduce the scientific purpose of the application.
-st.write("Explore historical river discharge and surface runoff, forecast future hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
+st.write("Explore historical river discharge at USGS monitoring stations and modeled surface runoff at land locations worldwide, forecast future monthly hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
 # Preserve attribution to the original notebook developers.
 st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
 # Show sidebar guidance on narrow screens only (phones and small tablets).
@@ -111,6 +111,13 @@ with st.sidebar:
     st.header('Analysis settings')
     # Choose measured USGS discharge, modeled NASA runoff or user-provided monthly data.
     source = st.radio('Data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
+    # Explain geographic coverage directly below the selected data source.
+    if source == 'USGS streamflow':
+        st.caption('United States and supported territories: measured river discharge at available USGS monitoring stations.')
+    elif source == 'NASA GLDAS-2 runoff':
+        st.caption('Near-global land coverage: modeled surface runoff. No monitoring station is required.')
+    else:
+        st.caption('Any geographic location: upload your own monthly hydrological data.')
     # Choose the size of the candidate SARIMA search; larger searches require more computation.
     mode = st.selectbox('Model search', ['Fast','Advanced','Original notebook'], help='Fast tests 16 candidate models; Advanced tests 81; Original notebook tests 256 and uses the original fixed seasonal specification. Larger searches require more CPU time.')
     # Set the repeating seasonal cycle in months; original notebook mode fixes it at four.
@@ -293,6 +300,9 @@ if source.startswith('NASA'):
         # Unpack the saved location into the shared location-update function.
         choose_location(*st.session_state.pop('pending_map_location'))
     st.subheader('Select a location')
+    # Explain the international coverage and limitations before location selection.
+    st.info('NASA GLDAS-2 provides modeled surface runoff across near-global land areas. Select a location in any country within the dataset coverage. No monitoring station is required. Oceans and masked or unavailable grid cells cannot be analyzed.')
+    st.markdown('[NASA GLDAS-2.2 dataset information](https://developers.google.com/earth-engine/datasets/catalog/NASA_GLDAS_V022_CLSM_G025_DA1D)')
     st.write('Search for a city, click the map, or enter coordinates. The red marker identifies the selected GLDAS grid-cell location, not a flood or monitoring station.')
     # Offer city search, map selection or manual coordinates.
     method = st.radio('Location selection method', ['Search by city','Select on map','Enter coordinates manually'], horizontal=True, help='Search by city name and choose the matching country/region, click a point on the map, or enter decimal degrees.')
@@ -497,6 +507,12 @@ home, history, forecast, evaluation, download, about = st.tabs(['Home','Historic
 with home:
     st.markdown('Explore monthly river discharge or surface runoff and forecast future values using seasonal ARIMA. Select a dataset and settings in the sidebar, then run the analysis. This educational tool is not an operational flood warning system.')
     st.info('USGS measures river discharge; GLDAS estimates land-surface runoff. These are different physical quantities.')
+    # Summarize the geographic scope of all three supported sources.
+    st.markdown('''### Geographic coverage
+- **USGS streamflow:** United States and supported territories, at available monitoring stations.
+- **NASA GLDAS-2 runoff:** near-global land coverage at 0.25-degree resolution, subject to valid grid-cell and temporal data availability. No monitoring station is required.
+- **Upload monthly CSV:** any location for which the user has suitable monthly data.
+''')
 # Display analysis outputs only after a successful run.
 if 'result' in st.session_state:
     # Use a short name for the stored result dictionary.
@@ -577,6 +593,9 @@ with about:
     # Render the following multiline content as formatted interface text or HTML.
     st.markdown("""### About HydroForecast
 HydroForecast explores historical monthly hydrological observations and uses Seasonal Autoregressive Integrated Moving Average (SARIMA) models to forecast future values. It is an educational and research tool, not a flood warning system.
+
+### Geographic coverage
+USGS streamflow is station-based and primarily covers the United States and supported territories. NASA GLDAS-2.2 provides near-global modeled land-surface runoff at 0.25-degree resolution, subject to data availability. Ocean and masked grid cells cannot be analyzed. Uploaded CSV data can represent any geographic location. Modeled runoff is not measured river discharge.
 
 ### How to run the application
 1. Open **Analysis settings** in the sidebar. On a phone or narrow screen, use the top-left sidebar control.
