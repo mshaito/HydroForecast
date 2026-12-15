@@ -1,2 +1,34 @@
-# HydroForecast
-An interactive Streamlit application for forecasting river streamflow and surface runoff using SARIMA models, USGS and NASA GLDAS-2 data.
+# HydroForecast v1.0
+Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
+
+## Installation
+Use Python 3.11 or 3.12. Run `pip install -r requirements.txt` and `streamlit run app.py`. For Streamlit Community Cloud, upload this directory to GitHub and select app.py as the entry point.
+
+## Data sources
+USGS daily mean discharge (00060) is averaged by month in ft³/s. NASA GLDAS-2.2 Qs_tavg is a runoff flux, converted to mm/day before monthly averaging in enhanced mode. Original mode preserves raw flux with corrected units. These variables are not interchangeable. The notebook specified 2003 through October 2024 for GLDAS; live availability may differ. CSV upload permits offline analysis of previously obtained monthly data.
+
+## Earth Engine configuration
+Register an Earth Engine enabled Google Cloud project and authorized service account. In Streamlit Cloud Secrets (or local .streamlit/secrets.toml), create an `[earth_engine]` TOML table containing the service account JSON fields as TOML keys, including client_email, private_key and project_id. Optionally specify ee_project for the Earth Engine project. Never commit credentials. USGS and CSV do not require Earth Engine credentials. USGS retrieval uses the legacy NWIS daily-values endpoint; if retired, migrate to the newer USGS Water Data API.
+
+## Workflow
+Select a dataset, location, dates, forecast horizon and validation length. Run analysis, inspect history, future forecasts and held-out evaluation, then export the ZIP. The NASA map previews entered coordinates. Find USGS station IDs using the linked official site. On mobile, open the collapsed sidebar.
+
+## Files and their relationships
+- app.py: coordinates all modules, manages inputs and displays results.
+- hydrology.py: retrieves observations and averages daily values into monthly data.
+- forecasting.py: searches SARIMA models by AIC and generates predictions and intervals.
+- evaluation.py: compares predictions with unseen observations using MAE, RMSE and R²/NSE.
+- visualization.py: creates interactive Plotly charts.
+- requirements.txt: Python dependencies.
+- .streamlit/config.toml: application theme.
+
+## Methodology and limitations
+Fast mode searches 16 models, Advanced 81, Original notebook 256. Original mode uses four-month seasonality and fixes the final seasonal order to (0,1,1,4), as in the notebook. It is not an exact reproduction because the application uses held-out model selection, then refits the selected specification on the full series. Enhanced modes default to annual seasonality and retain all selected parameters. Both ordinary and seasonal differencing are fixed at one. Model forecasts and nominal 95% intervals are clipped at zero. Missing months are rejected; partially observed interior months may still affect averages. No operational flood warning or causal inference is supported. Model evaluation is a single chronological holdout, not rolling-origin validation. R²/NSE can be negative. Live data access and deployment require verification.
+
+## References
+- https://www.adnanrajib.com/
+- https://waterdata.usgs.gov/
+- https://doi.org/10.5067/TXBMLX370XX8
+- https://developers.google.com/earth-engine/datasets/catalog/NASA_GLDAS_V022_CLSM_G025_DA1D
+- https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html
+- https://docs.streamlit.io/
