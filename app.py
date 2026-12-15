@@ -142,16 +142,36 @@ if mode=='Original notebook':
 if source.startswith('USGS'):
     st.subheader('Select a USGS monitoring station')
     method = st.radio('Station selection method', ['Enter station ID', 'Search by city', 'Select station on map'], horizontal=True)
-    site = st.session_state.get('selected_site', '08062500')
+    # Invalidate station searches whenever the selection method changes.
+    def clear_station_search():
+        for key in ('gauges', 'usgs_search_center', 'selected_site', 'checked_station', 'last_gauge_click'):
+            st.session_state.pop(key, None)
+        st.session_state.usgs_search_revision = st.session_state.get('usgs_search_revision', 0) + 1
+    if st.session_state.get('usgs_method') != method:
+        clear_station_search()
+        st.session_state.pop('usgs_places', None)
+        st.session_state.usgs_method = method
+    site = st.session_state.get('selected_site', '08062500' if method == 'Enter station ID' else '')
     if method == 'Enter station ID':
         site = st.text_input('USGS station ID', site).strip()
     else:
         # Search around a city or a user-selected map center; limit the geographic query.
         if method == 'Search by city':
             city = st.text_input('City or place', 'Dallas')
+            # Never retain stations or city matches from a different query.
+            if st.session_state.get('usgs_city_query') != city.strip():
+                clear_station_search()
+                st.session_state.usgs_places = []
+                st.session_state.usgs_city_query = city.strip()
+                st.session_state.usgs_city_searched = False
             if st.button('Find matching cities'):
-                try: st.session_state.usgs_places = search_places(city)
+                clear_station_search()
+                st.session_state.usgs_places = []
+                st.session_state.usgs_city_searched = True
+                try: st.session_state.usgs_places = search_places(city.strip()) if len(city.strip()) >= 2 else []
                 except Exception as exc: st.error(str(exc))
+            if st.session_state.get('usgs_city_searched') and not st.session_state.get('usgs_places'):
+                st.warning('No matching city found. Please enter a valid city or place name, or try again.')
             places = st.session_state.get('usgs_places', [])
             if places:
                 place = st.selectbox('Matching city', places, format_func=lambda x: ', '.join(str(x.get(k,'')) for k in ['name','admin1','country']))
@@ -166,10 +186,18 @@ if source.startswith('USGS'):
             if click:
                 center = (click['lat'],click['lng']); st.session_state.usgs_center = center
             st.caption(f'Search center: {center[0]:.4f}, {center[1]:.4f}')
+        if st.session_state.get('usgs_search_center') != center:
+            clear_station_search()
+            st.session_state.usgs_search_center = center
         if st.button('Find nearby streamflow stations', disabled=center is None):
+            clear_station_search()
+            st.session_state.usgs_search_center = center
             try: st.session_state.gauges = nearby_stations(*center)
             except Exception as exc: st.error(str(exc)); st.session_state.gauges = []
-        gauges = st.session_state.get('gauges', [])
+        gauges = st.session_state.get('gauges', []) if center is not None else []
+        site = st.session_state.get('selected_site', '')
+        if site not in [g['id'] for g in gauges]:
+            site = ''
         if gauges:
             # Vector circles do not depend on external marker icon images or fonts.
             # Keep the station ID in the tooltip event and show the full name in a popup.
@@ -178,12 +206,12 @@ if source.startswith('USGS'):
             gm = folium.Map(location=[gauges[0]['lat'], gauges[0]['lon']], zoom_start=8, tiles='OpenStreetMap')
             for g in gauges:
                 color = '#d62728' if g['id'] == site else '#1769aa'
-                folium.CircleMarker([g['lat'], g['lon']], radius=7, color=color,
+                folium.CircleMarker([g['lat'], g['lon']], radius=5, color=color,
                                     fill=True, fill_color=color, fill_opacity=0.85,
                                     tooltip=g['id'], popup=folium.Popup(str(g['name']) + ' (' + g['id'] + ')')).add_to(gm)
             st.caption('Blue circles: available stations. Red circle: selected station. Click a circle or choose a station from the list below.')
             # Use a stable key for this search result set and ignore previously handled clicks.
-            map_key = 'usgs_gauges_' + '_'.join(ids)
+            map_key = 'usgs_gauges_' + str(st.session_state.get('usgs_search_revision', 0)) + '_' + '_'.join(ids)
             event = st_folium(gm, key=map_key, height=420, use_container_width=True,
                               returned_objects=['last_object_clicked_tooltip']) or {}
             clicked = event.get('last_object_clicked_tooltip')
@@ -203,8 +231,8 @@ if source.startswith('USGS'):
                 st.rerun()
         else: st.caption('Search for stations to populate the map and list.')
     st.session_state.selected_site = site
-    st.write(f'Selected station ID: {site}')
-    if st.button('Check station details'):
+    st.write(f'Selected station ID: {site}' if site else 'No station selected. Choose a valid station before running analysis.')
+    if st.button('Check station details', disabled=not site):
         try: st.session_state.checked_station = station_metadata(site)
         except Exception as exc: st.error(str(exc))
     checked = st.session_state.get('checked_station', {})
@@ -352,6 +380,7 @@ if run:
             # Show or process settings for measured river discharge.
             if source.startswith('USGS'):
                 # Call hydrology.py to retrieve monthly discharge and record its unit and station.
+                if not site: raise ValueError('Select a valid USGS station before running analysis.')
                 meta=station_metadata(site); y=usgs(site,start,end); unit='ft³/s'; location=f"{meta['name']} ({site})"
             # Show or process settings for modeled surface runoff.
             elif source.startswith('NASA'):
