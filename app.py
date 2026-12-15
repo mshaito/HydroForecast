@@ -3,6 +3,9 @@ import streamlit as st
 import pandas as pd
 from datetime import date
 import io, zipfile
+import requests
+import folium
+from streamlit_folium import st_folium
 from hydrology import usgs, gldas
 from forecasting import fit_model, predict
 from evaluation import metrics
@@ -14,6 +17,29 @@ st.title('HydroForecast')
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
 st.write("Explore historical river discharge and surface runoff, forecast future hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
 st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
+# Store the confirmed location independently of widget reruns.
+if 'runoff_location' not in st.session_state:
+    st.session_state.runoff_location = (32.78, -96.80, 'Dallas, Texas, USA (default)')
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def search_places(query):
+    """Search only when requested; no autocomplete requests to the provider."""
+    response = requests.get('https://geocoding-api.open-meteo.com/v1/search',
+                            params={'name': query, 'count': 10, 'language': 'en', 'format': 'json'}, timeout=15)
+    response.raise_for_status()
+    return response.json().get('results', [])
+
+def choose_location(lat, lon, label):
+    """Update the single source of truth for the map and analysis."""
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError('Coordinates are outside valid geographic ranges.')
+    st.session_state.runoff_location = (float(lat), float(lon), label)
+    st.session_state.pop('result', None)
+    st.session_state.pop('confirmed_location', None)
+    st.session_state.pop('runoff_confirmed', None)
+    st.session_state['coordinate_lat'] = float(lat)
+    st.session_state['coordinate_lon'] = float(lon)
+
 with st.sidebar:
     st.header('Analysis settings')
     source = st.radio('Data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
@@ -28,8 +54,7 @@ with st.sidebar:
         site = st.text_input('USGS station ID','08062500', help='Unique USGS monitoring-site identifier. Keep leading zeros. Use the station finder link below.')
         st.markdown('[Find a USGS monitoring station](https://waterdata.usgs.gov/)')
     elif source.startswith('NASA'):
-        lat = st.number_input('Latitude',-90.,90.,32.78,format='%.5f', help='Latitude in decimal degrees; positive north, negative south.')
-        lon = st.number_input('Longitude',-180.,180.,-96.80,format='%.5f', help='Longitude in decimal degrees; positive east, negative west.')
+        st.caption('Choose and confirm the runoff location in the main panel.')
     else:
         upload = st.file_uploader('CSV with date and observed columns',type='csv', help='Provide date and observed columns, one nonnegative numeric observation per consecutive month.')
         unit_csv = st.text_input('Measurement unit','User-defined units', help='Enter the physical measurement unit used in your CSV, for example m³/s.')
@@ -38,7 +63,68 @@ with st.sidebar:
 if mode=='Original notebook':
     st.sidebar.caption('Original seasonal period: 4 months.')
 if source.startswith('NASA'):
-    st.map(pd.DataFrame({'lat':[lat],'lon':[lon]}))
+    if 'pending_map_location' in st.session_state:
+        choose_location(*st.session_state.pop('pending_map_location'))
+    st.subheader('Select a location')
+    st.write('Search for a city, click the map, or enter coordinates. The red marker identifies the selected GLDAS grid-cell location, not a flood or monitoring station.')
+    method = st.radio('Location selection method', ['Search by city','Select on map','Enter coordinates manually'], horizontal=True, help='Search by city name and choose the matching country/region, click a point on the map, or enter decimal degrees.')
+    if method == 'Search by city':
+        with st.form('place_search'):
+            query = st.text_input('City or place name', placeholder='Dallas', help='Enter a city name, then select the matching region and country from the results.')
+            search = st.form_submit_button('Search')
+        if search:
+            try:
+                st.session_state.place_results = search_places(query.strip()) if len(query.strip()) >= 2 else []
+                if not st.session_state.place_results: st.warning('No matches. Try another city name or use the map.')
+            except requests.RequestException:
+                st.session_state.place_results = []
+                st.error('Location search unavailable. Use the map or manual coordinates.')
+        places = st.session_state.get('place_results', [])
+        if places:
+            def place_label(i):
+                p = places[i]
+                return ', '.join(str(p[k]) for k in ('name','admin1','country') if p.get(k)) + f" ({p['latitude']:.4f}, {p['longitude']:.4f})"
+            selected = st.selectbox('Matching locations', range(len(places)), format_func=place_label, help='Check the region and country before selecting.')
+            if st.button('Use selected location'):
+                p = places[selected]; choose_location(p['latitude'], p['longitude'], place_label(selected))
+    # Keep coordinates visible for every selection method. Search and map
+    # selections synchronize these widgets before they are rendered.
+    if 'coordinate_lat' not in st.session_state:
+        st.session_state.coordinate_lat = st.session_state.runoff_location[0]
+        st.session_state.coordinate_lon = st.session_state.runoff_location[1]
+
+    def coordinates_changed():
+        """Apply a valid manual edit before the next page render."""
+        choose_location(st.session_state.coordinate_lat,
+                        st.session_state.coordinate_lon,
+                        'Manually selected location')
+
+    st.markdown('**Geographic coordinates**')
+    left, right = st.columns(2)
+    left.number_input('Latitude (°)', min_value=-90.0, max_value=90.0,
+                      step=0.00001, format='%.5f', key='coordinate_lat',
+                      on_change=coordinates_changed,
+                      help='Position north or south of the equator. Negative means south.')
+    right.number_input('Longitude (°)', min_value=-180.0, max_value=180.0,
+                       step=0.00001, format='%.5f', key='coordinate_lon',
+                       on_change=coordinates_changed,
+                       help='Position east or west of the prime meridian. Negative means west.')
+    st.caption('Enter latitude from −90 to 90 and longitude from −180 to 180. Use negative values for south and west.')
+    lat, lon, label = st.session_state.runoff_location
+    m = folium.Map(location=[lat, lon], zoom_start=10, tiles='CartoDB positron')
+    folium.CircleMarker([lat, lon], radius=8, color='red', fill=True, fill_opacity=.85, tooltip=f'Selected location: {lat:.5f}, {lon:.5f}').add_to(m)
+    if method == 'Select on map':
+        st.caption('Click a location on the map to move the red marker.')
+        event = st_folium(m, key=f'runoff_map_{lat}_{lon}', use_container_width=True, height=420, returned_objects=['last_clicked'])
+        clicked = event.get('last_clicked')
+        if clicked and (abs(clicked['lat']-lat)>1e-6 or abs(clicked['lng']-lon)>1e-6):
+            st.session_state.pending_map_location = (clicked['lat'], clicked['lng'], 'Map-selected location'); st.rerun()
+    else:
+        st_folium(m, key=f'preview_{lat}_{lon}', use_container_width=True, height=420, returned_objects=[])
+    st.markdown(f'**Selected location:** {label}')
+    st.write(f'Latitude: {lat:.5f}° | Longitude: {lon:.5f}°')
+    st.caption('GLDAS represents modeled runoff on a 0.25-degree grid. Check the marker carefully; ocean or unavailable cells cannot be analyzed.')
+    confirmed = st.checkbox('I confirm this is the intended analysis location', key='runoff_confirmed', help='Verify the map and coordinates before running analysis.')
 if run:
     st.session_state.pop('result',None)
     try:
@@ -47,6 +133,7 @@ if run:
             if source.startswith('USGS'):
                 y=usgs(site,start,end); unit='ft³/s'; location=site
             elif source.startswith('NASA'):
+                if not confirmed: raise ValueError('Confirm the selected location in the main panel, then click Run analysis again.')
                 credentials=dict(st.secrets['earth_engine']); project=credentials.pop('ee_project',credentials.get('project_id'))
                 y=gldas(lat,lon,start,end,credentials,project,mode=='Original notebook'); unit='kg/m²/s' if mode=='Original notebook' else 'mm/day'; location=f'{lat}, {lon}'
             else:
@@ -118,7 +205,7 @@ HydroForecast explores historical monthly hydrological observations and uses Sea
 ### How to run the application
 1. Open **Analysis settings** in the sidebar. On a phone or narrow screen, use the top-left sidebar control.
 2. Choose **USGS streamflow**, **NASA GLDAS-2 runoff**, or **Upload monthly CSV**.
-3. For USGS, enter a station ID (for example `08062500`). For NASA, enter latitude and longitude and check the map preview. NASA requires server-side Earth Engine credentials. For CSV, upload consecutive monthly records with `date` and `observed` columns and specify the unit.
+3. For USGS, enter a station ID (for example `08062500`). For NASA, search by city, click the map, or edit the side-by-side coordinate fields. Verify the red marker and confirm the location before running. NASA requires server-side Earth Engine credentials. For CSV, upload consecutive monthly records with `date` and `observed` columns and specify the unit.
 4. Choose historical start and end dates for USGS or NASA. The notebook's GLDAS example range is January 2003 through October 2024; actual availability depends on the dataset.
 5. Choose **Fast** model search for initial runs, a seasonal period of 12 months for annual seasonality, a forecast horizon (e.g., 6 months), and a validation period (e.g., 12 months). At least 36 training months are required, or three seasonal cycles if longer.
 6. Click **Run analysis** once and wait for completion. Advanced searches may be slow. If Streamlit reports CPU throttling, wait for the stated expiry and avoid repeated runs.

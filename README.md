@@ -11,7 +11,7 @@ USGS daily mean discharge (00060) is averaged by month in ft³/s. NASA GLDAS-2.2
 Register an Earth Engine enabled Google Cloud project and authorized service account. In Streamlit Cloud Secrets (or local .streamlit/secrets.toml), create an `[earth_engine]` TOML table containing the service account JSON fields as TOML keys, including client_email, private_key and project_id. Optionally specify ee_project for the Earth Engine project. Never commit credentials. USGS and CSV do not require Earth Engine credentials. USGS retrieval uses the legacy NWIS daily-values endpoint; if retired, migrate to the newer USGS Water Data API.
 
 ## Workflow
-Select a dataset, location, dates, forecast horizon and validation length. Run analysis, inspect history, future forecasts and held-out evaluation, then export the ZIP. The NASA map previews entered coordinates. Find USGS station IDs using the linked official site. On mobile, open the collapsed sidebar.
+Select a dataset, location, dates, forecast horizon and validation length. Run analysis, inspect history, future forecasts and held-out evaluation, then export the ZIP. The NASA map previews selected coordinates. Find USGS station IDs using the linked official site. On mobile, open the collapsed sidebar.
 
 ## Files and their relationships
 - app.py: coordinates all modules, manages inputs and displays results.
@@ -35,3 +35,9 @@ Fast mode searches 16 models, Advanced 81, Original notebook 256. Original mode 
 
 ## v1.1 usability update
 Expanded in-app instructions, sidebar help icons, metric definitions, physical axis labels, and detailed forecast and validation charts. Model search and CPU requirements are unchanged.
+
+
+## Updated NASA location selection
+Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
+
+Latitude (°) and Longitude (°) are visible side by side for every NASA location selection method. Editing either field updates the marker and clears the previous confirmation and analysis. Latitude is limited to −90 through 90 and longitude to −180 through 180. Negative values indicate south and west. Map clicks update both fields on the next rerun.
