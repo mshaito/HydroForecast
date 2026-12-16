@@ -1,4 +1,4 @@
-# HydroForecast v1.4.4
+# HydroForecast v1.4.5
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -108,3 +108,7 @@ After running advanced validation in Model evaluation, review grouped NSE, MAE a
 
 ## Scientific visualization labels (v1.4.4)
 Training residuals show calendar month and observed-minus-fitted errors in the selected observation unit, with a zero reference line. Rolling charts use full metric names and six-month testing periods, consistent model colors and metric-specific explanations. NSE is dimensionless; MAE and RMSE retain observation units. Display tables round errors to two decimals and NSE to three decimals; raw CSV precision and schema are preserved. Prediction interval coverage alone does not establish forecast accuracy. See [forecast accuracy](https://otexts.com/fpp3/accuracy.html) and [residual diagnostics](https://otexts.com/fpp3/diagnostics.html).
+
+## v1.4.5 processing and navigation
+
+Station retrieval uses a timed spinner; analysis and rolling validation report elapsed time at progress updates. Navigation is session-persistent. Completed rolling results are reused for the current analysis. HTTP GET requests retry transient connection and service failures up to twice after the initial attempt. Processing durations are exported in metadata. Progress is stage-based, not a wall-clock estimate. Earth Engine requests retain their existing behavior.

@@ -7,6 +7,18 @@
 import pandas as pd
 # Retrieve information from remote web services.
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+
+def retry_get(url, **kwargs):
+    """Retry transient failures for read-only HTTP requests, not invalid input."""
+    policy = Retry(total=2, connect=2, read=2, status=2, backoff_factor=1,
+                   status_forcelist=(429, 500, 502, 503, 504),
+                   allowed_methods=frozenset({'GET'}), respect_retry_after_header=True)
+    with requests.Session() as session:
+        session.mount('https://', HTTPAdapter(max_retries=policy))
+        return session.get(url, **kwargs)
 
 
 def monthly(daily):
@@ -24,7 +36,7 @@ def usgs(site, start, end):
     # USGS daily-values endpoint; the station identifier determines the river gauge.
     url = 'https://waterservices.usgs.gov/nwis/dv/'
     # Request daily mean discharge (00060 = discharge, 00003 = mean). Timeout is in seconds.
-    response = requests.get(url, params=dict(format='json', sites=site,
+    response = retry_get(url, params=dict(format='json', sites=site,
         startDT=str(start), endDT=str(end), parameterCd='00060', statCd='00003'), timeout=90)
     # Stop if the remote server reports an HTTP error.
     response.raise_for_status()
@@ -95,7 +107,7 @@ def gldas(lat, lon, start, end, credentials, project, original=False):
 def _site_rows(**params):
     """Read USGS tab-separated station metadata, preserving leading zeros."""
     import io
-    response = requests.get('https://waterservices.usgs.gov/nwis/site/', params={'format':'rdb', **params}, timeout=40)
+    response = retry_get('https://waterservices.usgs.gov/nwis/site/', params={'format':'rdb', **params}, timeout=40)
     response.raise_for_status()
     # The RDB response includes a format-description row, which is removed.
     frame = pd.read_csv(io.StringIO(response.text), sep='\t', comment='#', dtype=str).iloc[1:]
@@ -123,7 +135,7 @@ def station_metadata(site):
     # The series catalog describes the record dates, not continuous data coverage.
     try:
         import io
-        response = requests.get('https://waterservices.usgs.gov/nwis/site/',
+        response = retry_get('https://waterservices.usgs.gov/nwis/site/',
             params={'format': 'rdb', 'sites': site, 'seriesCatalogOutput': 'true',
                     'parameterCd': '00060'}, timeout=20)
         response.raise_for_status()

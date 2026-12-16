@@ -111,7 +111,7 @@ Never commit credentials to GitHub or Zenodo. Exclude local secrets and service 
 - [SARIMAX documentation](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 
 ## 11. Install and deploy the application
-Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.4.4 archive, and open a terminal in the project directory.
+Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.4.5 archive, and open a terminal in the project directory.
 
 ```bash
 python3 -m venv .venv
@@ -170,3 +170,7 @@ Evaluation includes naïve and annual seasonal naïve baselines, empirical holdo
 No additional dependencies beyond the included requirements are needed. Live USGS, Earth Engine and browser integration have not been verified for this release. Never commit service account keys.
 
 References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy.html
+
+## v1.4.5 processing and navigation
+
+Station retrieval uses a timed spinner; analysis and rolling validation report elapsed time at progress updates. Navigation is session-persistent. Completed rolling results are reused for the current analysis. HTTP GET requests retry transient connection and service failures up to twice after the initial attempt. Processing durations are exported in metadata. Progress is stage-based, not a wall-clock estimate. Earth Engine requests retain their existing behavior.

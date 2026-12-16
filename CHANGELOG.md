@@ -1,5 +1,10 @@
 # Release history
 
+## 1.4.5 (processing and reliability)
+- Persistent section navigation, timed retrieval and staged analysis progress.
+- Candidate-level rolling progress and reuse of completed validation results.
+- HTTP GET retries and processing duration metadata.
+
 ## 1.4.4 (scientific visualization labels)
 - Label residual axes and zero reference; expand metric names and testing periods.
 - Standardize model colors, table display precision and interval coverage guidance.

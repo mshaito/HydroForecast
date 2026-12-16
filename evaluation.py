@@ -50,7 +50,7 @@ def rolling_validation(y, season, mode, progress=None, return_predictions=False)
         if len(train)<max(36,3*season): continue
         # Repeat model selection independently to avoid future-data leakage.
         if progress: progress(i/len(origins), f"Experiment {i+1} of {len(origins)}: fitting models")
-        model,_=fit_model(train,season,mode)
+        model,_=fit_model(train,season,mode, lambda f: progress((i+f*0.9)/len(origins), f"Experiment {i+1} of {len(origins)}: candidates attempted {f:.0%}") if progress else None)
         forecast=predict(model,len(test))
         scores=compare_models(train,test,forecast)
         detail=forecast.copy()

@@ -1,6 +1,6 @@
 # Validation report
 
-## v1.4.4 scope
+## v1.4.5 scope
 The numerical baseline below is inherited from v1.3.0. Hydrology, forecasting and evaluation modules are byte-identical to v1.4.3; visualization and interface code changed. Chart and table construction checks passed for USGS, NASA and CSV labels. No new numerical forecasting experiments or live browser tests were performed.
 
 ## v1.3.0 numerical baseline
@@ -34,3 +34,7 @@ Training ends                      Model         MAE        RMSE  R² / NSE  Int
 ```
 
 Streamlit browser execution was not tested because Streamlit is absent from this environment. USGS, NASA, geocoding, deployment and authentication were not tested. Dependency ranges are retained, not fully locked. No claim of real-world forecast skill or exact original notebook equivalence is made.
+
+## v1.4.5 processing and navigation
+
+Station retrieval uses a timed spinner; analysis and rolling validation report elapsed time at progress updates. Navigation is session-persistent. Completed rolling results are reused for the current analysis. HTTP GET requests retry transient connection and service failures up to twice after the initial attempt. Processing durations are exported in metadata. Progress is stage-based, not a wall-clock estimate. Earth Engine requests retain their existing behavior.
