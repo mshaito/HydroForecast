@@ -1,5 +1,11 @@
 # Release history
 
+## 1.4.7 (navigation and timing)
+
+- Restore original horizontal tabs.
+- Add native elapsed-time spinners to long forecasting and validation stages.
+- Preserve v1.4.6 corrections and scientific algorithms.
+
 ## 1.4.6 (interface and export corrections)
 
 - Clarified retained results, CSV and GLDAS errors, metric units and progress labels.

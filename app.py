@@ -33,7 +33,7 @@ from ast import literal_eval
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 # Display the application name.
 st.title('HydroForecast')
-st.caption('Hydrological time-series analysis and forecasting | v1.4.6')
+st.caption('Hydrological time-series analysis and forecasting | v1.4.7')
 # Match the ClimateWise header and preserve original notebook attribution.
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
@@ -72,7 +72,7 @@ with st.expander('About HydroForecast', expanded=False):
 
 **Limitations.** This is not an operational flood warning system. Statistical forecasts do not explicitly represent future weather or physical watershed processes.
 
-**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.6 and acknowledge the original H2I Lab notebook.""")
+**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.7 and acknowledge the original H2I Lab notebook.""")
 # Keep the three steps short so the location controls remain near the top.
 st.markdown('### Analysis workflow')
 steps = st.columns(3)
@@ -552,17 +552,21 @@ if run:
         # Show the progress of the candidate model search.
         stage(0.2, 'Selecting model on training data')
         # Call forecasting.py using only the training data and update the progress bar.
-        model,scores=fit_model(train,season,mode,lambda x:stage(0.2+0.5*x, f'Model candidates attempted: {x:.0%}'))
+        with st.spinner('Selecting SARIMA model...', show_time=True):
+            model,scores=fit_model(train,season,mode,lambda x:stage(0.2+0.5*x, f'Model candidates attempted: {x:.0%}'))
         # Predict withheld months and call evaluation.py to compare them with observations.
-        stage(0.75, 'Evaluating withheld observations'); validation=predict(model,holdout); results=metrics(test,validation.forecast)
+        with st.spinner('Evaluating withheld observations...', show_time=True):
+            stage(0.75, 'Evaluating withheld observations'); validation=predict(model,holdout); results=metrics(test,validation.forecast)
         # Refit the selected specification on all available observations.
         # Import the statistical model class for the final full-history refit.
         from statsmodels.tsa.statespace.sarimax import SARIMAX
         # Refit the chosen model orders on all available observations after validation.
         stage(0.85, 'Refitting selected model on full history')
-        full=SARIMAX(y,order=model.model.order,seasonal_order=model.model.seasonal_order).fit(disp=False)
+        with st.spinner('Refitting selected model...', show_time=True):
+            full=SARIMAX(y,order=model.model.order,seasonal_order=model.model.seasonal_order).fit(disp=False)
         # Generate future predictions and remove the progress indicator.
-        future=predict(full,horizon); stage(0.95, 'Preparing results')
+        with st.spinner('Preparing forecast results...', show_time=True):
+            future=predict(full,horizon); stage(0.95, 'Preparing results')
         # Store results and metadata so switching tabs does not require a new model fit.
         st.session_state.result=dict(y=y,train=train,test=test,validation=validation,future=future,results=results,scores=scores,unit=unit,location=location,source=source,mode=mode,order=str(full.model.order),seasonal=str(full.model.seasonal_order),metadata=meta, season=season, comparison=compare_models(train,test,validation), residuals=model.resid.iloc[max(season+1,model.loglikelihood_burn):], converged=bool(full.mle_retvals.get('converged',False)))
         st.session_state.result['requested_start'] = str(start) if source != 'Upload monthly CSV' else None
@@ -596,13 +600,13 @@ if 'result' in st.session_state:
         st.caption('These results belong to the last successful run, not necessarily the settings currently selected. A failed or pending run does not replace them.')
         if 'analysis_seconds' in r: st.caption(f"Analysis processing time: {r['analysis_seconds']:.1f} seconds")
 
-# A keyed radio preserves navigation across Streamlit reruns. Render only the selected section.
-sections = ['Overview','Historical analysis','Monthly forecast','Model evaluation','Data & downloads','Methodology & help'] if 'result' in st.session_state else ['Overview','Methodology & help']
-if st.session_state.get('section') not in sections:
-    st.session_state.section = 'Overview'
-section = st.radio('Analysis section', sections, key='section', horizontal=True)
+# Restore the original horizontal tab navigation from v1.4.4.
+if 'result' in st.session_state:
+    home, history, forecast, evaluation, download, about = st.tabs(['Overview','Historical analysis','Monthly forecast','Model evaluation','Data & downloads','Methodology & help'])
+else:
+    home, about = st.tabs(['Overview','Methodology & help'])
 # Populate the introductory tab.
-if section == 'Overview':
+with home:
     st.markdown('Explore monthly river discharge or surface runoff and forecast future values using seasonal ARIMA. Select a dataset and settings in the sidebar, then run the analysis. This educational tool is not an operational flood warning system.')
     st.info('USGS measures river discharge; GLDAS estimates land-surface runoff. These are different physical quantities.')
     # Summarize the geographic scope of all three supported sources.
@@ -617,7 +621,7 @@ if 'result' in st.session_state:
     r=st.session_state.result
     st.caption(f"Displayed analysis: {r['source']} | {r['location']} | {r['mode']}")
     # Populate the historical data tab with a chart and descriptive statistics.
-    if section == 'Historical analysis':
+    with history:
         st.markdown('Explore monthly observations and their descriptive statistics. The horizontal axis is calendar time; the vertical axis is the monthly mean of the selected variable.')
         # Call visualization.py to draw the monthly historical observations.
         st.plotly_chart(historical_chart(r['y'],r['unit'],r['source'],r['location']),use_container_width=True)
@@ -625,7 +629,7 @@ if 'result' in st.session_state:
         st.dataframe(r['y'].describe().rename('Observed values'))
         st.caption('Count = number of months; mean = average; std = standard deviation; 25%, 50%, 75% = quartiles; min/max = smallest/largest values.')
     # Populate the future forecast tab.
-    if section == 'Monthly forecast':
+    with forecast:
         st.markdown('Predict future monthly values using the selected seasonal time-series model.')
         st.write(f"SARIMA {r['order']} × {r['seasonal']}")
         # Warn the researcher if the final numerical fit did not converge.
@@ -638,7 +642,7 @@ if 'result' in st.session_state:
         table=r['future'].rename(columns={'forecast':'Predicted monthly value','lower_95':'Lower 95% model limit','upper_95':'Upper 95% model limit'}).copy(); table.index=table.index.strftime('%B %Y'); st.dataframe(table)
         st.caption('Nominal 95% model-based intervals and predictions are clipped at zero; coverage is not guaranteed.')
     # Populate the held-out validation tab.
-    if section == 'Model evaluation':
+    with evaluation:
         st.markdown('Assess forecast accuracy on historical months excluded from model training.')
         st.caption(f"Testing period: {r['test'].index[0]:%b %Y} to {r['test'].index[-1]:%b %Y} | {len(r['test'])} months")
         # Preserve internal metric keys and exported files; use descriptive labels in the interface.
@@ -688,7 +692,8 @@ if 'result' in st.session_state:
             rolling_started = perf_counter()
             progress=st.progress(0.0,text='Preparing historical experiments')
             try:
-                scores, detail = rolling_validation(r['y'],r['season'],r['mode'],lambda fraction,message: progress.progress(fraction,text=f'{message} | Overall progress: {fraction:.0%} | Elapsed: {perf_counter()-rolling_started:.1f} s'),return_predictions=True)
+                with st.spinner('Running advanced historical validation...', show_time=True):
+                    scores, detail = rolling_validation(r['y'],r['season'],r['mode'],lambda fraction,message: progress.progress(fraction,text=f'{message} | Overall progress: {fraction:.0%} | Elapsed: {perf_counter()-rolling_started:.1f} s'),return_predictions=True)
                 r['rolling'],r['rolling_predictions']=scores,detail
                 r['rolling_seconds']=perf_counter()-rolling_started
             except Exception as exc:
@@ -731,7 +736,7 @@ if 'result' in st.session_state:
                 st.caption('Prediction interval coverage is the percentage of observations within the nominal 95% SARIMA interval. Even 100% coverage may reflect very wide intervals; it does not establish accurate point forecasts or reliable calibration. Each six-month test has limited resolution. Benchmarks do not provide intervals.')
                 st.download_button('Download advanced validation scores (CSV)',scores.to_csv(index=False),'rolling_validation_scores.csv','text/csv')
     # Prepare reproducible exports of the completed analysis.
-    if section == 'Data & downloads':
+    with download:
         st.markdown('Download historical observations, forecasts, validation results, candidate models, accuracy metrics, metadata and an interactive HTML chart.')
         # Create an in-memory file so the server need not write a temporary archive to disk.
         buffer=io.BytesIO()
@@ -753,14 +758,14 @@ if 'result' in st.session_state:
             if 'rolling' in r: z.writestr('rolling_validation.csv',r['rolling'].to_csv(index=False))
             if 'rolling_predictions' in r: z.writestr('rolling_predictions.csv',r['rolling_predictions'].to_csv(index=False))
             metadata={k:r[k] for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season','requested_start','requested_end','analysis_seconds','rolling_seconds'] if k in r}
-            metadata.update(software_version='1.4.6', historical_start=str(r['y'].index[0].date()), historical_end=str(r['y'].index[-1].date()), training_start=str(r['train'].index[0].date()), training_end=str(r['train'].index[-1].date()), testing_start=str(r['test'].index[0].date()), testing_end=str(r['test'].index[-1].date()), holdout_months=len(r['test']), forecast_months=len(r['future']), forecast_start=str(r['future'].index[0].date()), forecast_end=str(r['future'].index[-1].date()), rolling_completed='rolling' in r, rolling_horizon_months=6, rolling_max_origins=3, interval_nominal_level=0.95, interval_clipping='zero lower bound')
+            metadata.update(software_version='1.4.7', historical_start=str(r['y'].index[0].date()), historical_end=str(r['y'].index[-1].date()), training_start=str(r['train'].index[0].date()), training_end=str(r['train'].index[-1].date()), testing_start=str(r['test'].index[0].date()), testing_end=str(r['test'].index[-1].date()), holdout_months=len(r['test']), forecast_months=len(r['future']), forecast_start=str(r['future'].index[0].date()), forecast_end=str(r['future'].index[-1].date()), rolling_completed='rolling' in r, rolling_horizon_months=6, rolling_max_origins=3, interval_nominal_level=0.95, interval_clipping='zero lower bound')
             if 'rolling' in r and not r['rolling'].empty:
                 metadata['rolling_training_end_months']=list(r['rolling']['Training ends'].unique())
             z.writestr('metadata.txt','\n'.join(f'{k}: {v}' for k,v in metadata.items()))
         # Offer the completed ZIP file to the user.
         st.download_button('Download analysis ZIP',buffer.getvalue(),'HydroForecast_results.zip','application/zip')
 # Render the built-in user manual, scientific definitions, limitations and credits.
-if section == 'Methodology & help':
+with about:
     # Render the following multiline content as formatted interface text or HTML.
     st.markdown("""### About HydroForecast
 HydroForecast explores historical monthly hydrological observations and uses Seasonal Autoregressive Integrated Moving Average (SARIMA) models to forecast future values. It is an educational and research tool, not a flood warning system.
@@ -844,4 +849,4 @@ Original notebook: Qianjin Zheng and Adnan Rajib, H2I Lab, University of Texas a
 """)
 
 # Identify the release in the interface for reproducible reporting.
-st.caption('HydroForecast v1.4.6 | Research and educational software')
+st.caption('HydroForecast v1.4.7 | Research and educational software')

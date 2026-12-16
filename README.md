@@ -1,4 +1,4 @@
-# HydroForecast v1.4.6
+# HydroForecast v1.4.7
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -114,6 +114,10 @@ Training residuals show calendar month and observed-minus-fitted errors in the s
 Station retrieval uses a timed spinner; analysis and rolling validation report elapsed time at progress updates. Navigation is session-persistent. Completed rolling results are reused for the current analysis. HTTP GET requests retry transient connection and service failures up to twice after the initial attempt. Processing durations are exported in metadata. Progress is stage-based, not a wall-clock estimate. Earth Engine requests retain their existing behavior.
 
 
-## v1.4.6 interface and exports
+## v1.4.7 interface and exports
 
 Last successful analysis identifies retained results. CSV input requires date and observed columns. Exports use NSE and Persistence, named date columns, observed and residual headers, and expanded version and experiment metadata. The optional detailed NSE view is zoomed; full scores remain available. No new tests were performed for this revision.
+
+## Navigation and processing indicators
+
+Version 1.4.7 restores the horizontal tabs from v1.4.4 and adds native elapsed-time spinners during model selection, evaluation, refitting, forecasting and advanced validation. Tabs render all sections on reruns; model fitting remains button-triggered. Existing data retrieval spinners are retained.
