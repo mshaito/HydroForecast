@@ -20,7 +20,7 @@ def metrics(actual, predicted):
     # MAE averages absolute errors; RMSE takes the square root of mean squared errors; NSE is 1
     # minus squared error divided by observed variability. Constant observations give undefined NSE
     # (NaN).
-    return {'MAE':float(abs(error).mean()), 'RMSE':float(np.sqrt((error**2).mean())), 'R² / NSE':float(1-(error**2).sum()/denominator) if denominator>0 else float('nan')}
+    return {'MAE':float(abs(error).mean()), 'RMSE':float(np.sqrt((error**2).mean())), 'NSE':float(1-(error**2).sum()/denominator) if denominator>0 else float('nan')}
 
 
 def compare_models(train, test, validation):
@@ -30,7 +30,7 @@ def compare_models(train, test, validation):
     # Repeat the last twelve training months, even when SARIMA uses another period.
     seasonal = pd.Series(np.resize(train.iloc[-12:].to_numpy(),len(test)),index=test.index)
     # Score all three methods against the identical withheld observations.
-    rows = {name:metrics(test,pred) for name,pred in [('SARIMA',validation.forecast),('Naïve',naive),('Seasonal naïve (12 months)',seasonal)]}
+    rows = {name:metrics(test,pred) for name,pred in [('SARIMA',validation.forecast),('Persistence',naive),('Seasonal naïve (12 months)',seasonal)]}
     # Coverage is the percentage of withheld values inside the clipped interval.
     rows['SARIMA']['Interval coverage (%)'] = float(100*((test>=validation.lower_95)&(test<=validation.upper_95)).mean())
     return pd.DataFrame.from_dict(rows,orient='index')
@@ -50,7 +50,7 @@ def rolling_validation(y, season, mode, progress=None, return_predictions=False)
         if len(train)<max(36,3*season): continue
         # Repeat model selection independently to avoid future-data leakage.
         if progress: progress(i/len(origins), f"Experiment {i+1} of {len(origins)}: fitting models")
-        model,_=fit_model(train,season,mode, lambda f: progress((i+f*0.9)/len(origins), f"Experiment {i+1} of {len(origins)}: candidates attempted {f:.0%}") if progress else None)
+        model,_=fit_model(train,season,mode, lambda f: progress((i+f*0.9)/len(origins), f"Experiment {i+1} of {len(origins)}: candidate search progress {f:.0%}") if progress else None)
         forecast=predict(model,len(test))
         scores=compare_models(train,test,forecast)
         detail=forecast.copy()

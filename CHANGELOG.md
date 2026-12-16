@@ -1,5 +1,12 @@
 # Release history
 
+## 1.4.6 (interface and export corrections)
+
+- Clarified retained results, CSV and GLDAS errors, metric units and progress labels.
+- Added optional detailed NSE view; full scores remain unchanged.
+- Standardized export headers, NSE and Persistence terminology, and expanded metadata.
+- Forecasting algorithm unchanged. No new tests performed at user request.
+
 ## 1.4.5 (processing and reliability)
 - Persistent section navigation, timed retrieval and staged analysis progress.
 - Candidate-level rolling progress and reuse of completed validation results.

@@ -33,7 +33,7 @@ from ast import literal_eval
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 # Display the application name.
 st.title('HydroForecast')
-st.caption('Hydrological time-series analysis and forecasting | v1.4.5')
+st.caption('Hydrological time-series analysis and forecasting | v1.4.6')
 # Match the ClimateWise header and preserve original notebook attribution.
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
@@ -72,7 +72,7 @@ with st.expander('About HydroForecast', expanded=False):
 
 **Limitations.** This is not an operational flood warning system. Statistical forecasts do not explicitly represent future weather or physical watershed processes.
 
-**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.5 and acknowledge the original H2I Lab notebook.""")
+**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.6 and acknowledge the original H2I Lab notebook.""")
 # Keep the three steps short so the location controls remain near the top.
 st.markdown('### Analysis workflow')
 steps = st.columns(3)
@@ -526,7 +526,13 @@ if run:
                 # Require an uploaded file before attempting to read it.
                 if upload is None: raise ValueError('Upload a CSV first.')
                 # Read the CSV and normalize each date to the first day of its calendar month.
-                frame=pd.read_csv(upload); idx=pd.to_datetime(frame['date']).dt.to_period('M').dt.to_timestamp()
+                frame=pd.read_csv(upload)
+                missing={'date','observed'}-set(frame.columns)
+                if missing:
+                    raise ValueError('CSV is missing required column(s): '+', '.join(sorted(missing))+'. Use date and observed as column headers.')
+                idx=pd.to_datetime(frame['date'],errors='raise').dt.to_period('M').dt.to_timestamp()
+                if idx.isna().any() or idx.duplicated().any():
+                    raise ValueError('CSV must contain one valid date per calendar month, with no duplicate months.')
                 # Convert observations to numeric values, sort by date and establish a monthly frequency.
                 y=pd.Series(pd.to_numeric(frame['observed'],errors='raise').to_numpy(),index=idx).sort_index().asfreq('MS'); unit=unit_csv; location=upload.name; meta={}
             # Only online datasets need a user-selected date range.
@@ -559,6 +565,8 @@ if run:
         future=predict(full,horizon); stage(0.95, 'Preparing results')
         # Store results and metadata so switching tabs does not require a new model fit.
         st.session_state.result=dict(y=y,train=train,test=test,validation=validation,future=future,results=results,scores=scores,unit=unit,location=location,source=source,mode=mode,order=str(full.model.order),seasonal=str(full.model.seasonal_order),metadata=meta, season=season, comparison=compare_models(train,test,validation), residuals=model.resid.iloc[max(season+1,model.loglikelihood_burn):], converged=bool(full.mle_retvals.get('converged',False)))
+        st.session_state.result['requested_start'] = str(start) if source != 'Upload monthly CSV' else None
+        st.session_state.result['requested_end'] = str(end) if source != 'Upload monthly CSV' else None
         st.session_state.result['analysis_seconds'] = perf_counter()-started
         stage(1.0, 'Analysis completed')
         status.update(label='Hydrological analysis completed', state='complete', expanded=False)
@@ -573,7 +581,7 @@ if run:
 if 'result' in st.session_state:
     r = st.session_state.result
     with st.container(border=True):
-        st.subheader('Current analysis (last successful run)')
+        st.subheader('Last successful analysis')
         st.write(f"**{r['source']} | {r['location']}**")
         if 'lat' in r['metadata']:
             st.write(f"Latitude: {r['metadata']['lat']} | Longitude: {r['metadata']['lon']}")
@@ -585,7 +593,7 @@ if 'result' in st.session_state:
             st.write('Seasonal autoregressive integrated moving average (SARIMA) uses past values, differences and past prediction errors.')
             # Show the actual fitted orders, not a hard-coded example.
             st.table(pd.DataFrame({'Parameter': ['p','d','q','P','D','Q','s'], 'Value': list(literal_eval(r['order'])) + list(literal_eval(r['seasonal'])), 'Meaning': ['Nonseasonal autoregressive order','Nonseasonal differencing order','Nonseasonal moving average order','Seasonal autoregressive order','Seasonal differencing order','Seasonal moving average order','Seasonal cycle in months']}))
-        st.caption('Changing settings does not change these results until a successful new analysis.')
+        st.caption('These results belong to the last successful run, not necessarily the settings currently selected. A failed or pending run does not replace them.')
         if 'analysis_seconds' in r: st.caption(f"Analysis processing time: {r['analysis_seconds']:.1f} seconds")
 
 # A keyed radio preserves navigation across Streamlit reruns. Render only the selected section.
@@ -635,12 +643,12 @@ if 'result' in st.session_state:
         st.caption(f"Testing period: {r['test'].index[0]:%b %Y} to {r['test'].index[-1]:%b %Y} | {len(r['test'])} months")
         # Preserve internal metric keys and exported files; use descriptive labels in the interface.
         cols=st.columns(3)
-        for col,key,label,explanation in zip(cols, ['MAE','RMSE','R² / NSE'], ['Mean absolute error (MAE)','Root mean squared error (RMSE)','Nash-Sutcliffe efficiency (NSE)'], ['Average absolute prediction error. Lower is better.','Prediction error with greater weight on large errors. Lower is better.','Dimensionless efficiency relative to the observed validation mean. Higher is better.']):
+        for col,key,label,explanation in zip(cols, ['MAE','RMSE','NSE'], ['Mean absolute error (MAE)','Root mean squared error (RMSE)','Nash-Sutcliffe efficiency (NSE)'], ['Average absolute prediction error. Lower is better.','Prediction error with greater weight on large errors. Lower is better.','Dimensionless efficiency relative to the observed validation mean. Higher is better.']):
             value=r['results'][key]
-            display='Undefined' if pd.isna(value) else (f'{value:,.3f}' if key=='R² / NSE' else f"{value:,.2f} {r['unit']}")
+            display='Undefined' if pd.isna(value) else (f'{value:,.3f}' if key=='NSE' else f'{value:,.2f}')
             col.metric(label,display,help=explanation)
-            col.caption(explanation)
-        nse=r['results']['R² / NSE']
+            col.caption((f"Unit: {r['unit']}. " if key != 'NSE' else 'Dimensionless. ') + explanation)
+        nse=r['results']['NSE']
         if pd.isna(nse):
             st.info('NSE is undefined when the observed testing values have no variation.')
         elif nse < 0:
@@ -650,7 +658,7 @@ if 'result' in st.session_state:
         else:
             st.info(f'NSE = {nse:.3f}: squared prediction error is {100*nse:.1f}% lower than the observed-mean reference. A value of 1 indicates perfect agreement. This reference uses the testing-period mean, not an operational forecast. Compare the practical benchmarks below before drawing conclusions.')
         with st.expander('How to interpret forecasting metrics', expanded=False):
-            st.markdown('MAE and RMSE retain the observation unit; NSE has no unit. There is no universal acceptable NSE threshold. Compare models on identical testing dates and consider engineering requirements. The residual-based coefficient of determination (R²) is numerically identical to NSE here, but is not squared correlation. Existing downloads retain the legacy R² / NSE column name.')
+            st.markdown('MAE and RMSE retain the observation unit; NSE has no unit. There is no universal acceptable NSE threshold. Compare models on identical testing dates and consider engineering requirements. NSE is not squared correlation. Downloads use the NSE label.')
             st.markdown('[Forecast accuracy measures](https://otexts.com/fpp3/accuracy.html) | [Hydrological efficiency interpretation](https://doi.org/10.5194/hess-23-4323-2019)')
         # Plot predictions for withheld months alongside actual observations and recent history.
         st.plotly_chart(chart(r['y'].tail(len(r['test'])+12),r['validation'],r['unit'],'Held-out validation' + ' | ' + r['location'],r['source']),use_container_width=True)
@@ -659,7 +667,7 @@ if 'result' in st.session_state:
         # Display the candidate model table for scientific inspection.
         st.dataframe(r['scores'])
         st.subheader('Comparison with simple forecasting baselines')
-        st.dataframe(metric_table(r['comparison'].rename(index={'Naïve':'Persistence'}),r['unit']))
+        st.dataframe(metric_table(r['comparison'],r['unit']))
         st.markdown('**Persistence:** repeats the last training observation. **Annual seasonal naïve:** repeats the corresponding month of the previous year. **SARIMA:** estimates future values using historical temporal and seasonal relationships.')
         st.caption(f"MAE and RMSE units: {r['unit']}. NSE is dimensionless.")
         st.caption('Baselines use training observations only. Seasonal naïve repeats the last 12 months. Coverage is empirical on the holdout only.')
@@ -680,7 +688,7 @@ if 'result' in st.session_state:
             rolling_started = perf_counter()
             progress=st.progress(0.0,text='Preparing historical experiments')
             try:
-                scores, detail = rolling_validation(r['y'],r['season'],r['mode'],lambda fraction,message: progress.progress(fraction,text=f'{message} | {fraction:.0%} | Elapsed: {perf_counter()-rolling_started:.1f} s'),return_predictions=True)
+                scores, detail = rolling_validation(r['y'],r['season'],r['mode'],lambda fraction,message: progress.progress(fraction,text=f'{message} | Overall progress: {fraction:.0%} | Elapsed: {perf_counter()-rolling_started:.1f} s'),return_predictions=True)
                 r['rolling'],r['rolling_predictions']=scores,detail
                 r['rolling_seconds']=perf_counter()-rolling_started
             except Exception as exc:
@@ -692,7 +700,7 @@ if 'result' in st.session_state:
             if r['rolling'].empty:
                 st.warning('The historical record is too short for rolling validation.')
             else:
-                scores=r['rolling'].rename(columns={'R² / NSE':'NSE'}).replace({'Model':{'Naïve':'Persistence'}})
+                scores=r['rolling']
                 st.subheader('Advanced validation results')
                 st.success('Advanced validation completed. New charts and results are displayed below.')
                 detail=r.get('rolling_predictions',pd.DataFrame())
@@ -702,6 +710,11 @@ if 'result' in st.session_state:
                 c3.metric('Testing months',len(detail) if not detail.empty else 6*scores['Training ends'].nunique())
                 for metric in ['NSE','MAE','RMSE']:
                     st.plotly_chart(rolling_metric_chart(scores,metric,r['unit']),use_container_width=True,key='rolling_'+metric)
+                    if metric == 'NSE' and st.checkbox('Show detailed NSE view (−1 to 1)', key='nse_detail'):
+                        fig=rolling_metric_chart(scores,metric,r['unit'])
+                        fig.update_yaxes(range=[-1,1])
+                        st.plotly_chart(fig,use_container_width=True,key='rolling_nse_detail')
+                        st.caption('Zoomed view: values below −1 extend beyond the visible axis. The full chart and exported scores retain all values.')
                     st.caption({'NSE':'Nash-Sutcliffe efficiency is dimensionless: 1 is perfect, 0 matches the observed testing mean reference, and negative values are worse than that reference.', 'MAE':f"Mean absolute error measures average absolute prediction error in {r['unit']}. Lower is better.", 'RMSE':f"Root mean squared error gives greater weight to large errors, in {r['unit']}. Lower is better."}[metric])
                 wins=0
                 for _, group in scores.groupby('Training ends'):
@@ -726,16 +739,24 @@ if 'result' in st.session_state:
         with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED) as z:
             # Export historical data, forecasts, validation pairs, candidate models and metrics as CSV
             # files.
-            for name,data in [('historical',r['y']),('forecast',r['future']),('validation',r['validation'].join(r['test'].rename('observed'))),('candidate_models',r['scores']),('metrics',pd.Series(r['results']))]: z.writestr(name+'.csv',data.to_csv())
+            z.writestr('historical.csv',r['y'].rename('observed').to_csv(index_label='date'))
+            z.writestr('forecast.csv',r['future'].to_csv(index_label='date'))
+            z.writestr('validation.csv',r['validation'].join(r['test'].rename('observed')).to_csv(index_label='date'))
+            z.writestr('candidate_models.csv',r['scores'].to_csv(index=False))
+            z.writestr('metrics.csv',pd.Series(r['results'],name='value').to_csv(index_label='metric'))
             # Export a standalone interactive chart in HTML format.
             z.writestr('forecast.html',chart(r['y'],r['future'],r['unit'],'Future forecast' + ' | ' + r['location'],r['source']).to_html())
             # Record the source, location, unit, model orders and convergence status.
             # Export benchmark scores and residuals alongside the primary forecasts.
-            z.writestr('baseline_comparison.csv',r['comparison'].to_csv())
-            z.writestr('training_residuals.csv',r['residuals'].to_csv())
+            z.writestr('baseline_comparison.csv',r['comparison'].to_csv(index_label='Model'))
+            z.writestr('training_residuals.csv',r['residuals'].rename('residual').to_csv(index_label='date'))
             if 'rolling' in r: z.writestr('rolling_validation.csv',r['rolling'].to_csv(index=False))
             if 'rolling_predictions' in r: z.writestr('rolling_predictions.csv',r['rolling_predictions'].to_csv(index=False))
-            z.writestr('metadata.txt','\n'.join(f'{k}: {r[k]}' for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season','analysis_seconds','rolling_seconds'] if k in r))
+            metadata={k:r[k] for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season','requested_start','requested_end','analysis_seconds','rolling_seconds'] if k in r}
+            metadata.update(software_version='1.4.6', historical_start=str(r['y'].index[0].date()), historical_end=str(r['y'].index[-1].date()), training_start=str(r['train'].index[0].date()), training_end=str(r['train'].index[-1].date()), testing_start=str(r['test'].index[0].date()), testing_end=str(r['test'].index[-1].date()), holdout_months=len(r['test']), forecast_months=len(r['future']), forecast_start=str(r['future'].index[0].date()), forecast_end=str(r['future'].index[-1].date()), rolling_completed='rolling' in r, rolling_horizon_months=6, rolling_max_origins=3, interval_nominal_level=0.95, interval_clipping='zero lower bound')
+            if 'rolling' in r and not r['rolling'].empty:
+                metadata['rolling_training_end_months']=list(r['rolling']['Training ends'].unique())
+            z.writestr('metadata.txt','\n'.join(f'{k}: {v}' for k,v in metadata.items()))
         # Offer the completed ZIP file to the user.
         st.download_button('Download analysis ZIP',buffer.getvalue(),'HydroForecast_results.zip','application/zip')
 # Render the built-in user manual, scientific definitions, limitations and credits.
@@ -823,4 +844,4 @@ Original notebook: Qianjin Zheng and Adnan Rajib, H2I Lab, University of Texas a
 """)
 
 # Identify the release in the interface for reproducible reporting.
-st.caption('HydroForecast v1.4.5 | Research and educational software')
+st.caption('HydroForecast v1.4.6 | Research and educational software')

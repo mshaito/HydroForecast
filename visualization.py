@@ -29,8 +29,8 @@ def residual_chart(residuals, unit, source):
 
 def metric_table(frame, unit):
     # Presentation only: keep raw export column names and precision intact.
-    names = {"R² / NSE": METRIC_NAMES["NSE"], "NSE": METRIC_NAMES["NSE"], "MAE": f"{METRIC_NAMES['MAE']} ({unit})", "RMSE": f"{METRIC_NAMES['RMSE']} ({unit})", "Interval coverage (%)": "95% prediction interval coverage (%)"}
-    result = frame.round({k: v for k,v in {"MAE":2,"RMSE":2,"NSE":3,"R² / NSE":3,"Interval coverage (%)":1}.items() if k in frame.columns}).rename(columns=names)
+    names = {"NSE": METRIC_NAMES["NSE"], "MAE": f"{METRIC_NAMES['MAE']} ({unit})", "RMSE": f"{METRIC_NAMES['RMSE']} ({unit})", "Interval coverage (%)": "95% prediction interval coverage (%)"}
+    result = frame.round({k: v for k,v in {"MAE":2,"RMSE":2,"NSE":3,"Interval coverage (%)":1}.items() if k in frame.columns}).rename(columns=names)
     if "Training ends" in result:
         result.insert(1, "Historical testing period", result["Training ends"].map(testing_period))
     return result

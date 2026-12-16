@@ -1,4 +1,4 @@
-# HydroForecast v1.4.5 | User manual
+# HydroForecast v1.4.6 | User manual
 
 Streamlit adaptation: [Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/). Original notebook: Qianjin Zheng and Adnan Rajib, [H2I Lab](https://www.adnanrajib.com/), University of Texas at Arlington.
 
@@ -81,14 +81,14 @@ SARIMA (p,d,q) × (P,D,Q,s) combines nonseasonal and seasonal behavior. p/P are 
 |---|---|
 | MAE | Mean absolute error; lower is better; observation units |
 | RMSE | Root mean squared error; lower is better; emphasizes large errors; observation units |
-| R² / NSE | Residual-based efficiency relative to the held-out observed mean; 1 is perfect, 0 equals that reference, negative is worse |
+| NSE | Residual-based efficiency relative to the held-out observed mean; 1 is perfect, 0 equals that reference, negative is worse |
 | AIC | Fit-complexity criterion; lower is preferred for models fitted to the same training data |
 | Converged | Numerical optimizer reported convergence; not a guarantee of predictive accuracy |
 
 A wide interval indicates substantial model uncertainty. A single chronological holdout is not rolling-origin validation. Inspect forecasts and metrics together rather than relying on one score.
 
 ## 8. Exporting results
-Download `HydroForecast_results.zip` from Downloads. It contains `historical.csv`, `forecast.csv` (forecast, lower_95, upper_95), `validation.csv` (predictions and observed holdout), `candidate_models.csv`, `metrics.csv`, `metadata.txt` and `forecast.html`. Save the original input and settings separately for reproducibility because the metadata does not record every sidebar setting.
+Download `HydroForecast_results.zip` from Downloads. It contains `historical.csv`, `forecast.csv` (forecast, lower_95, upper_95), `validation.csv` (predictions and observed holdout), `candidate_models.csv`, `metrics.csv`, `metadata.txt` and `forecast.html`. Save the original input and settings separately for reproducibility alongside the expanded analysis metadata.
 
 ## 9. Troubleshooting and limitations
 | Problem | Action |
@@ -145,7 +145,7 @@ The initial page includes collapsed About and data-source guidance, a three-step
 In Model evaluation, select **Run advanced validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
 
 ## Interpreting model evaluation (v1.4.4)
-MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The interface uses NSE while existing exports retain R² / NSE. A positive NSE indicates lower squared error than the observed testing-period mean, not necessarily improvement over practical forecasts. Advanced validation reuses loaded data, refits at up to three historical origins and tests six months at each origin. Results compare SARIMA, persistence and annual seasonal naïve forecasts and are included in the analysis ZIP. The future forecast is unchanged.
+MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The interface and exports use NSE. A positive NSE indicates lower squared error than the observed testing-period mean, not necessarily improvement over practical forecasts. Advanced validation reuses loaded data, refits at up to three historical origins and tests six months at each origin. Results compare SARIMA, persistence and annual seasonal naïve forecasts and are included in the analysis ZIP. The future forecast is unchanged.
 
 ### Scientific glossary
 | Abbreviation | Meaning |
@@ -186,3 +186,8 @@ Training residuals show calendar month and observed-minus-fitted errors in the s
 ## v1.4.5 processing and navigation
 
 Station retrieval uses a timed spinner; analysis and rolling validation report elapsed time at progress updates. Navigation is session-persistent. Completed rolling results are reused for the current analysis. HTTP GET requests retry transient connection and service failures up to twice after the initial attempt. Processing durations are exported in metadata. Progress is stage-based, not a wall-clock estimate. Earth Engine requests retain their existing behavior.
+
+
+## v1.4.6 interface and exports
+
+Last successful analysis identifies retained results. CSV input requires date and observed columns. Exports use NSE and Persistence, named date columns, observed and residual headers, and expanded version and experiment metadata. The optional detailed NSE view is zoomed; full scores remain available. No new tests were performed for this revision.

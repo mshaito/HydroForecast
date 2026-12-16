@@ -96,7 +96,7 @@ def gldas(lat, lon, start, end, credentials, project, original=False):
         rows.extend(subset.reduceColumns(ee.Reducer.toList(2), ['day','runoff']).get('list').getInfo())
     # Stop rather than attempting to forecast an empty dataset.
     if not rows:
-        raise ValueError('No GLDAS data returned for this location and period.')
+        raise ValueError('No GLDAS land runoff data are available for this location and period. Select a valid land location or another historical period.')
     # Build a two-column table from the downloaded records.
     frame = pd.DataFrame(rows, columns=['date','value'])
     # Convert flux to mm/day by multiplying by 86400 seconds/day unless original mode is selected;
