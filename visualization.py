@@ -41,3 +41,23 @@ def chart(observed, forecast, unit, title, source=''):
     fig.add_scatter(x=forecast.index,y=forecast.forecast,name='Forecast',mode='lines+markers',line=dict(color='#c65c13',dash='dash'),customdata=forecast[['lower_95','upper_95']].to_numpy(),hovertemplate='Forecast: %{y:,.2f}<br>Lower: %{customdata[0]:,.2f}<br>Upper: %{customdata[1]:,.2f}<extra></extra>')
     # Apply common formatting before returning the chart.
     return layout(fig,unit,source,title)
+
+
+def rolling_metric_chart(scores, metric, unit):
+    """Compare methods on identical historical forecast origins."""
+    fig=go.Figure()
+    for name, group in scores.groupby('Model',sort=False):
+        fig.add_bar(x=group['Training ends'],y=group[metric],name=name)
+    fig.update_layout(template='plotly_white',barmode='group',title=metric+' across historical tests',xaxis_title='Training ends',yaxis_title=metric if metric=='NSE' else f'{metric} ({unit})')
+    fig.update_xaxes(type='category')
+    return fig
+
+
+def rolling_prediction_chart(detail, unit, source):
+    """Show actual observations and each historical forecast without refitting."""
+    fig=go.Figure()
+    fig.add_scatter(x=detail.Month,y=detail.lower_95,line=dict(width=0),showlegend=False)
+    fig.add_scatter(x=detail.Month,y=detail.upper_95,line=dict(width=0),fill='tonexty',name='Nominal 95% SARIMA interval')
+    for key,name in [('Observed','Observed'),('forecast','SARIMA'),('Persistence','Persistence'),('Seasonal naïve','Seasonal naïve')]:
+        fig.add_scatter(x=detail.Month,y=detail[key],name=name,mode='lines+markers')
+    return layout(fig,unit,source,'Historical predictions versus observations')

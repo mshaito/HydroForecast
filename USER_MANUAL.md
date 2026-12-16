@@ -1,4 +1,4 @@
-# HydroForecast v1.4.1 | User manual
+# HydroForecast v1.4.3 | User manual
 
 Streamlit adaptation: [Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/). Original notebook: Qianjin Zheng and Adnan Rajib, [H2I Lab](https://www.adnanrajib.com/), University of Texas at Arlington.
 
@@ -108,7 +108,7 @@ USGS discharge and GLDAS runoff are different physical quantities. Partial bound
 - [Statsmodels SARIMAX](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 - [Streamlit documentation](https://docs.streamlit.io/)
 
-Documentation basis: supplied GitHub source archive, synchronized to v1.4.1. See VALIDATION.md for current test scope.
+Documentation basis: supplied GitHub source archive, synchronized to v1.4.3. See VALIDATION.md for current test scope.
 
 
 ## Updated NASA location selection
@@ -134,12 +134,47 @@ References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy
 
 ## Rolling evaluation and additional exports
 
-In Model evaluation, compare SARIMA with persistence and annual seasonal naïve. Click Run rolling-origin validation to refit at up to three origins, each predicting six months. Coverage is the percentage of holdout observations inside the clipped nominal 95% interval. Downloads also include baseline_comparison.csv, training_residuals.csv and, when calculated, rolling_validation.csv.
+In Model evaluation, compare SARIMA with persistence and annual seasonal naïve. Click Run advanced validation to refit at up to three origins, each predicting six months. Coverage is the percentage of holdout observations inside the clipped nominal 95% interval. Downloads also include baseline_comparison.csv, training_residuals.csv and, when calculated, rolling_validation.csv.
 
-## Academic interface (v1.4.1)
+## Academic interface (v1.4.3)
 The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.
 
 
 ### Advanced model validation
 
-In Model evaluation, select **Run rolling-origin validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
+In Model evaluation, select **Run advanced validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
+
+## Interpreting model evaluation (v1.4.3)
+MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The interface uses NSE while existing exports retain R² / NSE. A positive NSE indicates lower squared error than the observed testing-period mean, not necessarily improvement over practical forecasts. Advanced validation reuses loaded data, refits at up to three historical origins and tests six months at each origin. Results compare SARIMA, persistence and annual seasonal naïve forecasts and are included in the analysis ZIP. The future forecast is unchanged.
+
+### Scientific glossary
+| Abbreviation | Meaning |
+|---|---|
+| USGS | United States Geological Survey |
+| NASA | National Aeronautics and Space Administration |
+| GLDAS | Global Land Data Assimilation System |
+| CSV | Comma-separated values |
+| ARIMA | Autoregressive integrated moving average |
+| SARIMA | Seasonal autoregressive integrated moving average |
+| SARIMAX | Seasonal autoregressive integrated moving average with exogenous regressors (the software class; no external predictors are used here) |
+| MAE | Mean absolute error |
+| RMSE | Root mean squared error |
+| NSE | Nash-Sutcliffe efficiency |
+| R² | Coefficient of determination (residual-based here) |
+| AIC | Akaike information criterion |
+| HUC | Hydrologic unit code |
+| NAVD88 | North American Vertical Datum of 1988 |
+| H2I | Hydrology and Hydroinformatics Innovation |
+| ID | Identifier |
+| ft³/s | Cubic feet per second |
+| mm/day | Millimeters per day |
+| kg/m²/s | Kilograms per square meter per second |
+| std | Standard deviation |
+| HTML | Hypertext Markup Language |
+| ZIP | Compressed archive format |
+
+References: [Forecast accuracy](https://otexts.com/fpp3/accuracy.html), [Time-series cross-validation](https://otexts.com/fpp3/tscv.html), [NSE interpretation](https://doi.org/10.5194/hess-23-4323-2019).
+
+
+### Advanced validation visualizations (v1.4.3)
+After running advanced validation in Model evaluation, review grouped NSE, MAE and RMSE charts, select a historical experiment to compare observed and predicted values, and download scores or monthly predictions. Existing future forecasts are unchanged.

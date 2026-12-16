@@ -1,4 +1,4 @@
-# HydroForecast v1.4.1
+# HydroForecast v1.4.3
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -60,12 +60,47 @@ References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy
 
 ## Release documentation
 
-Version 1.4.1 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
+Version 1.4.3 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
 
-## Academic interface (v1.4.1)
+## Academic interface (v1.4.3)
 The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.
 
 
 ### Advanced model validation
 
-In Model evaluation, select **Run rolling-origin validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
+In Model evaluation, select **Run advanced validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
+
+## Interpreting model evaluation (v1.4.3)
+MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The interface uses NSE while existing exports retain R² / NSE. A positive NSE indicates lower squared error than the observed testing-period mean, not necessarily improvement over practical forecasts. Advanced validation reuses loaded data, refits at up to three historical origins and tests six months at each origin. Results compare SARIMA, persistence and annual seasonal naïve forecasts and are included in the analysis ZIP. The future forecast is unchanged.
+
+### Scientific glossary
+| Abbreviation | Meaning |
+|---|---|
+| USGS | United States Geological Survey |
+| NASA | National Aeronautics and Space Administration |
+| GLDAS | Global Land Data Assimilation System |
+| CSV | Comma-separated values |
+| ARIMA | Autoregressive integrated moving average |
+| SARIMA | Seasonal autoregressive integrated moving average |
+| SARIMAX | Seasonal autoregressive integrated moving average with exogenous regressors (the software class; no external predictors are used here) |
+| MAE | Mean absolute error |
+| RMSE | Root mean squared error |
+| NSE | Nash-Sutcliffe efficiency |
+| R² | Coefficient of determination (residual-based here) |
+| AIC | Akaike information criterion |
+| HUC | Hydrologic unit code |
+| NAVD88 | North American Vertical Datum of 1988 |
+| H2I | Hydrology and Hydroinformatics Innovation |
+| ID | Identifier |
+| ft³/s | Cubic feet per second |
+| mm/day | Millimeters per day |
+| kg/m²/s | Kilograms per square meter per second |
+| std | Standard deviation |
+| HTML | Hypertext Markup Language |
+| ZIP | Compressed archive format |
+
+References: [Forecast accuracy](https://otexts.com/fpp3/accuracy.html), [Time-series cross-validation](https://otexts.com/fpp3/tscv.html), [NSE interpretation](https://doi.org/10.5194/hess-23-4323-2019).
+
+
+### Advanced validation visualizations (v1.4.3)
+After running advanced validation in Model evaluation, review grouped NSE, MAE and RMSE charts, select a historical experiment to compare observed and predicted values, and download scores or monthly predictions. Existing future forecasts are unchanged.

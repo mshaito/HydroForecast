@@ -1,4 +1,4 @@
-# v1.4.1 release checks
+# v1.4.3 release checks
 
 Passed: Python compilation for all modules; byte-for-byte comparison of hydrology.py, forecasting.py, evaluation.py and visualization.py against v1.3.0. The analysis computation block is unchanged. Both buttons feed one conditional execution path. The results tabs are created only when a successful result exists.
 
@@ -12,3 +12,6 @@ Not executed: Streamlit browser testing (Streamlit is not installed in the test 
 - Test narrow screen and sidebar guidance; verify the academic theme and readable labels.
 
 Patch checks: Python syntax and unchanged scientific module bytes verified. Live rolling button and download behavior still require browser testing.
+
+## v1.4.3 checks
+Python compilation and scientific module byte comparison passed. Browser checks pending: verify metric units, undefined NSE, fitted-order table, glossary, advanced validation button and downloaded rolling results. No new numerical experiments were executed.

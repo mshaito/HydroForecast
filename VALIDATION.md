@@ -1,6 +1,6 @@
 # Validation report
 
-## v1.4.1 scope
+## v1.4.3 scope
 The numerical results below are inherited from v1.3.0; the four scientific modules are unchanged. Interface regression checks are recorded separately in RELEASE_CHECKS.md.
 
 ## v1.3.0 numerical baseline

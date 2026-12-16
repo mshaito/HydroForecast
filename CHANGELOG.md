@@ -1,5 +1,14 @@
 # Release history
 
+## 1.4.3 (advanced validation visualization)
+- Add progress, completion feedback, three metric charts, historical prediction comparison and CSV exports.
+- Correct SARIMA order display; preserve forecasting algorithms.
+
+## 1.4.2 (scientific interpretation)
+- Expand scientific terminology, show error units and explain NSE without universal thresholds.
+- Explain fitted SARIMA orders and advanced validation outputs; add glossary.
+- Preserve scientific modules and legacy export keys.
+
 ## 1.4.1 (validation guidance)
 - Explain rolling validation, historical test periods, computational cost and benchmark interpretation.
 - Preserve the existing scientific algorithms and export format.

@@ -25,18 +25,19 @@ from forecasting import fit_model, predict
 # Import accuracy calculations from evaluation.py.
 from evaluation import metrics, compare_models, rolling_validation
 # Import chart-building functions from visualization.py.
-from visualization import chart, historical_chart
+from visualization import chart, historical_chart, rolling_metric_chart, rolling_prediction_chart
+from ast import literal_eval
 
 # Configure the browser title, icon and wide page layout before rendering widgets.
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 # Display the application name.
 st.title('HydroForecast')
-st.caption('Hydrological time-series analysis and forecasting | v1.4.1')
+st.caption('Hydrological time-series analysis and forecasting | v1.4.3')
 # Match the ClimateWise header and preserve original notebook attribution.
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
 # Introduce the scientific purpose of the application.
-st.write("Explore historical river discharge at USGS monitoring stations and modeled surface runoff at land locations worldwide, forecast future monthly hydrological conditions, and evaluate prediction accuracy using SARIMA time-series models.")
+st.write("Explore historical river discharge at United States Geological Survey (USGS) monitoring stations and modeled surface runoff at land locations worldwide, forecast future monthly hydrological conditions, and evaluate prediction accuracy using seasonal autoregressive integrated moving average (SARIMA) models.")
 # Preserve attribution to the original notebook developers.
 st.caption("Original notebook by Qianjin Zheng and Adnan Rajib, Hydrology and Hydroinformatics Innovation (H2I) Lab, University of Texas at Arlington.")
 # Show sidebar guidance on narrow screens only (phones and small tablets).
@@ -66,11 +67,11 @@ with st.expander('About HydroForecast', expanded=False):
 
 **Method.** Seasonal autoregressive integrated moving average (SARIMA) models use past observations to estimate future monthly values. Recent historical months are withheld to evaluate forecast accuracy.
 
-**Hydrological data sources.** USGS provides measured river discharge; NASA GLDAS provides modeled land-surface runoff. These are different physical quantities. CSV input supports other monthly records.
+**Hydrological data sources.** USGS provides measured river discharge; The National Aeronautics and Space Administration (NASA) Global Land Data Assimilation System (GLDAS) provides modeled land-surface runoff. These are different physical quantities. Comma-separated values (CSV) input supports other monthly records.
 
 **Limitations.** This is not an operational flood warning system. Statistical forecasts do not explicitly represent future weather or physical watershed processes.
 
-**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.1 and acknowledge the original H2I Lab notebook.""")
+**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.3 and acknowledge the original H2I Lab notebook.""")
 # Keep the three steps short so the location controls remain near the top.
 st.markdown('### Analysis workflow')
 steps = st.columns(3)
@@ -136,6 +137,7 @@ def choose_location(lat, lon, label, preserve_view=False):
 with st.sidebar:
     st.header('Hydrological analysis settings')
     # Choose measured USGS discharge, modeled NASA runoff or user-provided monthly data.
+    st.caption('USGS = United States Geological Survey; NASA GLDAS = National Aeronautics and Space Administration Global Land Data Assimilation System; CSV = comma-separated values.')
     source = st.radio('Hydrological data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
     # Explain geographic coverage directly below the selected data source.
     if source == 'USGS streamflow':
@@ -561,6 +563,10 @@ if 'result' in st.session_state:
             st.markdown(f"[USGS station {r['metadata']['id']}](https://waterdata.usgs.gov/monitoring-location/{r['metadata']['id']}/)")
         st.write(f"Historical period: {r['y'].index[0]:%b %Y} to {r['y'].index[-1]:%b %Y} | {len(r['y'])} months | {r['unit']}")
         st.write(f"Forecast: {r['future'].index[0]:%b %Y} to {r['future'].index[-1]:%b %Y} | Validation: {len(r['test'])} months | SARIMA {r['order']} × {r['seasonal']}")
+        with st.expander('Understand the selected SARIMA model', expanded=False):
+            st.write('Seasonal autoregressive integrated moving average (SARIMA) uses past values, differences and past prediction errors.')
+            # Show the actual fitted orders, not a hard-coded example.
+            st.table(pd.DataFrame({'Parameter': ['p','d','q','P','D','Q','s'], 'Value': list(literal_eval(r['order'])) + list(literal_eval(r['seasonal'])), 'Meaning': ['Nonseasonal autoregressive order','Nonseasonal differencing order','Nonseasonal moving average order','Seasonal autoregressive order','Seasonal differencing order','Seasonal moving average order','Seasonal cycle in months']}))
         st.caption('Changing settings does not change these results until a successful new analysis.')
 
 # Create six tabs for the introduction, charts, evaluation, exports and help.
@@ -606,21 +612,37 @@ if 'result' in st.session_state:
         st.caption('Nominal 95% model-based intervals and predictions are clipped at zero; coverage is not guaranteed.')
     # Populate the held-out validation tab.
     with evaluation:
-        st.markdown('Assess forecast accuracy on the most recent months excluded from model training. Lower MAE and RMSE are better; higher NSE is better.')
-        # Arrange the three accuracy metrics side by side.
+        st.markdown('Assess forecast accuracy on historical months excluded from model training.')
+        st.caption(f"Testing period: {r['test'].index[0]:%b %Y} to {r['test'].index[-1]:%b %Y} | {len(r['test'])} months")
+        # Preserve internal metric keys and exported files; use descriptive labels in the interface.
         cols=st.columns(3)
-        # Display each accuracy measure with appropriate precision and explanatory help.
-        for col,(name,value) in zip(cols,r['results'].items()): col.metric(name, f'{value:,.3f}' if name=='R² / NSE' else f'{value:,.2f}', help={'MAE':'Mean absolute error, in the observation unit.','RMSE':'Root mean squared error, in the observation unit; emphasizes large errors.','R² / NSE':'1 minus squared prediction error divided by observed variation around the validation mean. 1 is perfect; 0 equals the observed-mean reference; negative is worse.'}[name])
+        for col,key,label,explanation in zip(cols, ['MAE','RMSE','R² / NSE'], ['Mean absolute error (MAE)','Root mean squared error (RMSE)','Nash-Sutcliffe efficiency (NSE)'], ['Average absolute prediction error. Lower is better.','Prediction error with greater weight on large errors. Lower is better.','Dimensionless efficiency relative to the observed validation mean. Higher is better.']):
+            value=r['results'][key]
+            display='Undefined' if pd.isna(value) else (f'{value:,.3f}' if key=='R² / NSE' else f"{value:,.2f} {r['unit']}")
+            col.metric(label,display,help=explanation)
+            col.caption(explanation)
+        nse=r['results']['R² / NSE']
+        if pd.isna(nse):
+            st.info('NSE is undefined when the observed testing values have no variation.')
+        elif nse < 0:
+            st.warning('NSE is negative: squared prediction error exceeds the observed-mean reference. Interpret forecasts cautiously.')
+        elif nse == 0:
+            st.info('NSE is zero: squared prediction error equals the observed-mean reference.')
+        else:
+            st.info(f'NSE = {nse:.3f}: squared prediction error is {100*nse:.1f}% lower than the observed-mean reference. A value of 1 indicates perfect agreement. This reference uses the testing-period mean, not an operational forecast. Compare the practical benchmarks below before drawing conclusions.')
+        with st.expander('How to interpret forecasting metrics', expanded=False):
+            st.markdown('MAE and RMSE retain the observation unit; NSE has no unit. There is no universal acceptable NSE threshold. Compare models on identical testing dates and consider engineering requirements. The residual-based coefficient of determination (R²) is numerically identical to NSE here, but is not squared correlation. Existing downloads retain the legacy R² / NSE column name.')
+            st.markdown('[Forecast accuracy measures](https://otexts.com/fpp3/accuracy.html) | [Hydrological efficiency interpretation](https://doi.org/10.5194/hess-23-4323-2019)')
         # Plot predictions for withheld months alongside actual observations and recent history.
         st.plotly_chart(chart(r['y'].tail(len(r['test'])+12),r['validation'],r['unit'],'Held-out validation' + ' | ' + r['location'],r['source']),use_container_width=True)
-        st.caption('Model selection excludes validation months. R² / NSE uses the held-out observed mean as reference.')
-        st.caption('AIC (Akaike information criterion): lower values indicate a better fit-complexity tradeoff on the same training data. p/q are nonseasonal AR/MA orders; P/Q are seasonal AR/MA orders. Converged indicates successful numerical optimization.')
+        st.caption('Model selection excludes validation months. NSE uses the held-out observed mean as reference.')
+        st.caption('AIC (Akaike information criterion): lower values indicate a better fit-complexity tradeoff on the same training data. p/q are nonseasonal autoregressive/moving average orders; P/Q are seasonal autoregressive/moving average orders. Converged indicates successful numerical optimization.')
         # Display the candidate model table for scientific inspection.
         st.dataframe(r['scores'])
-        if r['results']['R² / NSE'] < 0:
-            st.warning('Negative NSE: worse than the observed validation mean reference. Interpret forecasts cautiously.')
         st.subheader('Comparison with simple forecasting baselines')
-        st.dataframe(r['comparison'])
+        st.dataframe(r['comparison'].rename(columns={'R² / NSE':'NSE'}).rename(index={'Naïve':'Persistence'}))
+        st.markdown('**Persistence:** repeats the last training observation. **Annual seasonal naïve:** repeats the corresponding month of the previous year. **SARIMA:** estimates future values using historical temporal and seasonal relationships.')
+        st.caption(f"MAE and RMSE units: {r['unit']}. NSE is dimensionless.")
         st.caption('Baselines use training observations only. Seasonal naïve repeats the last 12 months. Coverage is empirical on the holdout only.')
         # Residuals describe training fit, not independent forecast skill.
         st.subheader('Training residuals')
@@ -629,21 +651,49 @@ if 'result' in st.session_state:
         # Explain the optional experiment before asking the researcher to run it.
         st.subheader('Advanced model validation (optional)')
         st.markdown('Evaluate how consistently the forecasting model performs across different historical periods using the data already loaded. No additional hydrological data download is required.')
+        st.markdown('**What you will receive:** a table of forecasting errors, efficiency and available prediction interval coverage for each historical test period, comparing SARIMA with persistence and annual seasonal naïve forecasts. Results are included in the downloadable analysis ZIP.')
         st.caption('Recommended for research and publication. Repeated model fitting may take several minutes, depending on the model search settings and record length. Your existing future forecast remains unchanged.')
         with st.expander('How does rolling validation work?', expanded=False):
             st.markdown('The application repeats model selection and fitting at up to three historical starting points, using only earlier observations at each point. Each test predicts the next six months and compares predictions with actual observations, persistence and annual seasonal naïve forecasts. Short records may support fewer tests. Lower MAE and RMSE and higher NSE indicate better performance on the same test period. These tests assess historical forecast skill, not guaranteed future accuracy.')
             st.markdown('[Scientific reference: time-series cross-validation](https://otexts.com/fpp3/tscv.html)')
-        if st.button('Run rolling-origin validation', help='Reuse the loaded historical data to evaluate up to three six-month forecast periods.'):
-            with st.spinner('Refitting models on historical data and comparing forecasts with observations. No new data are being downloaded...'):
-                try: r['rolling'] = rolling_validation(r['y'],r['season'],r['mode'])
-                except Exception as exc: st.error(f'Rolling validation failed: {exc}')
+        if st.button('Run advanced validation', help='Reuse loaded data; no new download.', type='primary'):
+            progress=st.progress(0.0,text='Preparing historical experiments')
+            try:
+                scores, detail = rolling_validation(r['y'],r['season'],r['mode'],lambda fraction,message: progress.progress(fraction,text=message),return_predictions=True)
+                r['rolling'],r['rolling_predictions']=scores,detail
+            except Exception as exc:
+                st.error(f'Advanced validation failed: {exc}. Any previous successful results remain unchanged.')
+            finally:
+                progress.empty()
         if 'rolling' in r:
             if r['rolling'].empty:
-                st.warning('The historical record is too short for the available rolling validation periods.')
+                st.warning('The historical record is too short for rolling validation.')
             else:
-                st.markdown('**Rolling validation results**')
-                st.dataframe(r['rolling'])
-                st.caption('Compare models within each training-end date. Results are included in the Data & downloads archive.')
+                scores=r['rolling'].rename(columns={'R² / NSE':'NSE'}).replace({'Model':{'Naïve':'Persistence'}})
+                st.subheader('Advanced validation results')
+                st.success('Advanced validation completed. New charts and results are displayed below.')
+                detail=r.get('rolling_predictions',pd.DataFrame())
+                c1,c2,c3=st.columns(3)
+                c1.metric('Historical experiments',scores['Training ends'].nunique())
+                c2.metric('Forecasting methods',scores.Model.nunique())
+                c3.metric('Testing months',len(detail) if not detail.empty else 6*scores['Training ends'].nunique())
+                for metric in ['NSE','MAE','RMSE']:
+                    st.plotly_chart(rolling_metric_chart(scores,metric,r['unit']),use_container_width=True,key='rolling_'+metric)
+                st.caption('Higher NSE and lower MAE and RMSE are preferable within the same testing period.')
+                wins=0
+                for _, group in scores.groupby('Training ends'):
+                    sarima=group.loc[group.Model=='SARIMA','MAE'].iloc[0]
+                    wins+=int(sarima < group.loc[group.Model!='SARIMA','MAE'].min())
+                st.info(f'SARIMA had strictly lower MAE than both benchmarks in {wins} of {scores["Training ends"].nunique()} historical experiments. Historical skill does not guarantee future accuracy.')
+                if not detail.empty:
+                    origin=st.selectbox('Historical experiment (training ends)',detail['Training ends'].unique(),key='rolling_origin')
+                    selected=detail[detail['Training ends']==origin]
+                    st.caption(f"Testing dates: {selected.Month.min():%b %Y} to {selected.Month.max():%b %Y}")
+                    st.plotly_chart(rolling_prediction_chart(selected,r['unit'],r['source']),use_container_width=True,key='rolling_predictions_chart')
+                    st.download_button('Download historical predictions (CSV)',detail.to_csv(index=False),'rolling_predictions.csv','text/csv')
+                st.dataframe(scores)
+                st.caption('Interval coverage is reported for SARIMA only. MAE and RMSE use the observation unit.')
+                st.download_button('Download advanced validation scores (CSV)',scores.to_csv(index=False),'rolling_validation_scores.csv','text/csv')
     # Prepare reproducible exports of the completed analysis.
     with download:
         st.markdown('Download historical observations, forecasts, validation results, candidate models, accuracy metrics, metadata and an interactive HTML chart.')
@@ -661,6 +711,7 @@ if 'result' in st.session_state:
             z.writestr('baseline_comparison.csv',r['comparison'].to_csv())
             z.writestr('training_residuals.csv',r['residuals'].to_csv())
             if 'rolling' in r: z.writestr('rolling_validation.csv',r['rolling'].to_csv(index=False))
+            if 'rolling_predictions' in r: z.writestr('rolling_predictions.csv',r['rolling_predictions'].to_csv(index=False))
             z.writestr('metadata.txt','\n'.join(f'{k}: {r[k]}' for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season']))
         # Offer the completed ZIP file to the user.
         st.download_button('Download analysis ZIP',buffer.getvalue(),'HydroForecast_results.zip','application/zip')
@@ -712,6 +763,32 @@ SARIMA is a statistical time-series forecasting model. Its notation is (p,d,q) �
 - **AIC (Akaike Information Criterion):** compares model fit and complexity on the same training data; lower is preferred.
 - **Historical months reserved for testing:** recent observations withheld from training to test forecasting accuracy. The selected specification is then refitted using all observations for future prediction.
 
+### Scientific glossary
+| Abbreviation | Meaning |
+|---|---|
+| USGS | United States Geological Survey |
+| NASA | National Aeronautics and Space Administration |
+| GLDAS | Global Land Data Assimilation System |
+| CSV | Comma-separated values |
+| ARIMA | Autoregressive integrated moving average |
+| SARIMA | Seasonal autoregressive integrated moving average |
+| SARIMAX | Seasonal autoregressive integrated moving average with exogenous regressors (the software class; no external predictors are used here) |
+| MAE | Mean absolute error |
+| RMSE | Root mean squared error |
+| NSE | Nash-Sutcliffe efficiency |
+| R² | Coefficient of determination (residual-based here) |
+| AIC | Akaike information criterion |
+| HUC | Hydrologic unit code |
+| NAVD88 | North American Vertical Datum of 1988 |
+| H2I | Hydrology and Hydroinformatics Innovation |
+| ID | Identifier |
+| ft³/s | Cubic feet per second |
+| mm/day | Millimeters per day |
+| kg/m²/s | Kilograms per square meter per second |
+| std | Standard deviation |
+| HTML | Hypertext Markup Language |
+| ZIP | Compressed archive format |
+
 ### Limitations
 USGS discharge and GLDAS runoff are different physical quantities. SARIMA may miss abrupt floods, droughts or changing hydrological conditions. Wide intervals indicate substantial model uncertainty. Original notebook mode is a methodological comparison, not a verified exact numerical reproduction.
 
@@ -723,4 +800,4 @@ Original notebook: Qianjin Zheng and Adnan Rajib, H2I Lab, University of Texas a
 """)
 
 # Identify the release in the interface for reproducible reporting.
-st.caption('HydroForecast v1.4.1 | Research and educational software')
+st.caption('HydroForecast v1.4.3 | Research and educational software')
