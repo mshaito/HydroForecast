@@ -1,4 +1,4 @@
-# HydroForecast v1.1
+# HydroForecast v1.3.0
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -23,7 +23,7 @@ Select a dataset, location, dates, forecast horizon and validation length. Run a
 - .streamlit/config.toml: application theme.
 
 ## Methodology and limitations
-Fast mode searches 16 models, Advanced 81, Original notebook 256. Original mode uses four-month seasonality and fixes the final seasonal order to (0,1,1,4), as in the notebook. It is not an exact reproduction because the application uses held-out model selection, then refits the selected specification on the full series. Enhanced modes default to annual seasonality and retain all selected parameters. Both ordinary and seasonal differencing are fixed at one. Model forecasts and nominal 95% intervals are clipped at zero. Missing months are rejected; partially observed interior months may still affect averages. No operational flood warning or causal inference is supported. Model evaluation is a single chronological holdout, not rolling-origin validation. R²/NSE can be negative. Live data access and deployment require verification.
+Fast mode searches 16 models, Advanced 81, Original notebook 256. Original mode uses four-month seasonality and fixes the final seasonal order to (0,1,1,4), as in the notebook. It is not an exact reproduction because the application uses held-out model selection, then refits the selected specification on the full series. Enhanced modes default to annual seasonality and retain all selected parameters. Both ordinary and seasonal differencing are fixed at one. Model forecasts and nominal 95% intervals are clipped at zero. Missing months are rejected; partially observed interior months may still affect averages. No operational flood warning or causal inference is supported. The default evaluation is a chronological holdout; optional rolling validation refits at up to three historical origins with six-month horizons. R²/NSE can be negative. Live data access and deployment require verification.
 
 ## References
 - https://www.adnanrajib.com/
@@ -48,7 +48,7 @@ Latitude (°) and Longitude (°) are visible side by side for every NASA locatio
 On screens up to 768 pixels wide, a note below the introduction explains how to open Analysis settings using the top-left double-chevron (>>). The interactive map uses OpenStreetMap standard tiles instead of CARTO, avoiding the CARTO API key requirement. Standard tiles are subject to the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 
-## Version 1.2 update
+## Station selection and evaluation (introduced in earlier updates)
 
 USGS station selection is now in the main panel. Enter a station ID, search for a city, or click a map to define a search center. Click Find nearby streamflow stations, choose a real gauge from the map or list, and click Use selected station. Check station details before running. Discovery searches a half-degree bounding box in each direction and returns up to 50 gauges; historical availability must still be checked by running the analysis. The current analysis summary identifies the last successful run above the tabs, even if pending settings change.
 
@@ -57,3 +57,7 @@ Evaluation includes naïve and annual seasonal naïve baselines, empirical holdo
 No additional dependencies beyond the included requirements are needed. Live USGS, Earth Engine and browser integration have not been verified for this release. Never commit service account keys.
 
 References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy.html
+
+## Release documentation
+
+Version 1.3.0 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.

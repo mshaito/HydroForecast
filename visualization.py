@@ -21,6 +21,7 @@ def layout(fig, unit, source, title):
     # Send the configured chart back to the caller.
     return fig
 
+# The historical chart uses the same physical axis conventions as forecast charts.
 def historical_chart(observed, unit, source, location=''):
     # Draw historical values as a blue line against their calendar dates.
     fig=go.Figure(go.Scatter(x=observed.index,y=observed, name='Observed',mode='lines',line=dict(color='#1769aa')))

@@ -1,0 +1,15 @@
+# HydroForecast 1.3.0 technical documentation
+
+## Architecture
+`app.py` orchestrates Streamlit controls, data acquisition, chronological splitting, model selection, full-history refitting and exports. `hydrology.py` retrieves USGS daily discharge and GLDAS daily runoff and aggregates monthly means. `forecasting.py` fits SARIMAX without exogenous predictors. `evaluation.py` computes aligned errors, benchmarks and optional historical refits. `visualization.py` builds Plotly charts with source-specific units.
+
+## Data and quality control
+USGS parameter 00060, statistic 00003, is daily mean discharge in ft³/s. Negative values are masked. GLDAS collection NASA/GLDAS/V022/CLSM/G025/DA1D, band Qs_tavg, is sampled at a point at scale 27830 m. Enhanced modes multiply kg/m²/s by 86400 to obtain mm/day; Original notebook retains flux. Monthly means are not monthly totals. Missing months and negative monthly observations are rejected; incomplete interior months can remain. CSV requires date and observed columns, one record per month. Duplicate dates can fail reindexing; finite values should be checked by the user.
+
+## Model and validation
+SARIMA(p,1,q)(P,1,Q,s), with 16, 81 or 256 candidate combinations in Fast, Advanced or Original notebook modes. Fast and Advanced require convergence and defined AIC. Original accepts nonconverged candidates and refits with seasonal order (0,1,1,4). Selection uses training data only; final forecasts refit the selected orders on all observations. Minimum training length is max(36, 3s). Holdout length is 3 to 24 months; future horizon is 1 to 12 months. Predictions and nominal 95% bounds are clipped at zero, affecting calibration.
+
+MAE = mean absolute error; RMSE = square root of mean squared error; NSE = 1 minus squared error sum divided by observed centered squared sum. Constant observations yield undefined NSE. Persistence repeats the final training value; seasonal naive repeats the last 12 training months. Rolling evaluation uses origins leaving 18, 12 and 6 months, each forecasting six months with independent selection. Training residuals are not independent errors. KGE, ETS, MASE and climatology are not implemented in this archive.
+
+## Limitations
+No physical rainfall-runoff model, operational flood warning, or verified watershed forecasting skill. Original notebook equivalence is not established. External APIs and authentication require deployment testing. See VALIDATION.md and REFERENCES.md.

@@ -9,11 +9,11 @@ HydroForecast supports USGS streamflow, NASA GLDAS-2 runoff and monthly CSV uplo
 
 ## 2. Google Cloud project and registration
 - Project name: HydroForecast
-- Project ID: `hydroforecast-517806`
+- Project ID: `YOUR_PROJECT_ID`
 - Organization: No organization
 - Earth Engine registration: confirmed noncommercial
 - Tier: Community Tier
-- Eligibility expiration: June 15, 2028
+- Eligibility expiration: check your registration expiry date
 - Initial monthly usage: 0%
 
 Create a project at https://console.cloud.google.com/projectcreate and register it at https://console.cloud.google.com/earth-engine/configuration.
@@ -23,12 +23,12 @@ Proposed questionnaire responses were academic research, no commercial payment (
 Proposed research question: How can historical hydrological data from NASA GLDAS-2 and USGS be integrated with seasonal time-series forecasting models and interactive visualization to analyze and predict monthly river discharge and surface runoff across different geographic regions?
 
 ## 3. Service account
-Open https://console.cloud.google.com/iam-admin/serviceaccounts?project=hydroforecast-517806 and select Create service account.
+Open https://console.cloud.google.com/iam-admin/serviceaccounts?project=YOUR_PROJECT_ID and select Create service account.
 
 - Name: HydroForecast
 - ID: `hydroforecast`
 - Description: Google Earth Engine access for HydroForecast Streamlit application
-- Email: `hydroforecast@hydroforecast-517806.iam.gserviceaccount.com`
+- Email: `SERVICE_ACCOUNT_EMAIL`
 - Status: Enabled (confirmed)
 
 Select Earth Engine Resource Viewer (`roles/earthengine.viewer`) and Service Usage Consumer (`roles/serviceusage.serviceUsageConsumer`). Leave IAM conditions and optional principals fields empty unless required. Click Continue and Done. Role selection was observed; runtime access remains untested.
@@ -37,7 +37,7 @@ Select Earth Engine Resource Viewer (`roles/earthengine.viewer`) and Service Usa
 Open the service account, select Keys, then Add key > Create new key > JSON > Create. The initial JSON file was generated. Because it was uploaded to a chat, revoke that key and generate a replacement before deployment. Keep the replacement private.
 
 ## 5. Configure Streamlit Secrets
-Verify the Earth Engine API is enabled at https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=hydroforecast-517806.
+Verify the Earth Engine API is enabled at https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=YOUR_PROJECT_ID.
 
 On macOS, replace the example filename with the actual replacement JSON filename and run in Terminal:
 
@@ -52,10 +52,10 @@ The expected structure is:
 ```toml
 [earth_engine]
 type = "service_account"
-project_id = "hydroforecast-517806"
+project_id = "YOUR_PROJECT_ID"
 private_key_id = "PLACEHOLDER"
 private_key = "PLACEHOLDER"
-client_email = "hydroforecast@hydroforecast-517806.iam.gserviceaccount.com"
+client_email = "SERVICE_ACCOUNT_EMAIL"
 client_id = "PLACEHOLDER"
 auth_uri = "https://accounts.google.com/o/oauth2/auth"
 token_uri = "https://oauth2.googleapis.com/token"
@@ -97,7 +97,7 @@ Acceptance criteria: successful authentication, data retrieval, historical chart
 - [ ] Configure Streamlit Secrets and reboot
 - [ ] Validate NASA retrieval and forecasting
 
-Never commit credentials to GitHub or Zenodo. Exclude local secrets and service account JSON files from Git. Monitor quotas and renew eligibility before June 15, 2028.
+Never commit credentials to GitHub or Zenodo. Exclude local secrets and service account JSON files from Git. Monitor quotas and renew eligibility before your registration expiry date.
 
 ## 10. Official references
 - [Earth Engine registration](https://developers.google.com/earth-engine/guides/access)

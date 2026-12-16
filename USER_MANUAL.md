@@ -1,4 +1,4 @@
-# HydroForecast v1.1 | User manual
+# HydroForecast v1.3.0 | User manual
 
 Streamlit adaptation: [Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/). Original notebook: Qianjin Zheng and Adnan Rajib, [H2I Lab](https://www.adnanrajib.com/), University of Texas at Arlington.
 
@@ -108,7 +108,7 @@ USGS discharge and GLDAS runoff are different physical quantities. Partial bound
 - [Statsmodels SARIMAX](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 - [Streamlit documentation](https://docs.streamlit.io/)
 
-Documentation basis: supplied v1.1 source archive, updated header app.py and sample CSV. Live NASA retrieval and sample CSV execution have not been independently verified.
+Documentation basis: supplied GitHub source archive, synchronized to v1.3.0. See VALIDATION.md for current test scope.
 
 
 ## Updated NASA location selection
@@ -122,7 +122,7 @@ Latitude (°) and Longitude (°) are visible side by side for every NASA locatio
 On screens up to 768 pixels wide, a note below the introduction explains how to open Analysis settings using the top-left double-chevron (>>). The interactive map uses OpenStreetMap standard tiles instead of CARTO, avoiding the CARTO API key requirement. Standard tiles are subject to the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 
-## Version 1.2 update
+## Station selection and evaluation (introduced in earlier updates)
 
 USGS station selection is now in the main panel. Enter a station ID, search for a city, or click a map to define a search center. Click Find nearby streamflow stations, choose a real gauge from the map or list, and click Use selected station. Check station details before running. Discovery searches a half-degree bounding box in each direction and returns up to 50 gauges; historical availability must still be checked by running the analysis. The current analysis summary identifies the last successful run above the tabs, even if pending settings change.
 
@@ -131,3 +131,7 @@ Evaluation includes naïve and annual seasonal naïve baselines, empirical holdo
 No additional dependencies beyond the included requirements are needed. Live USGS, Earth Engine and browser integration have not been verified for this release. Never commit service account keys.
 
 References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy.html
+
+## Rolling evaluation and additional exports
+
+In Model evaluation, compare SARIMA with persistence and annual seasonal naïve. Click Run optional rolling validation to refit at up to three origins, each predicting six months. Coverage is the percentage of holdout observations inside the clipped nominal 95% interval. Downloads also include baseline_comparison.csv, training_residuals.csv and, when calculated, rolling_validation.csv.

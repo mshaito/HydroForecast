@@ -97,6 +97,7 @@ def _site_rows(**params):
     import io
     response = requests.get('https://waterservices.usgs.gov/nwis/site/', params={'format':'rdb', **params}, timeout=40)
     response.raise_for_status()
+    # The RDB response includes a format-description row, which is removed.
     frame = pd.read_csv(io.StringIO(response.text), sep='\t', comment='#', dtype=str).iloc[1:]
     # Keep optional metadata as text; missing fields must not be interpreted as zero.
     rows = []
@@ -139,6 +140,8 @@ def station_metadata(site):
 
 def nearby_stations(lat, lon):
     """Find stream gauges with discharge records in a bounded search area."""
+    # Search a bounded geographic box; this is not a watershed boundary.
     box = ','.join(f'{v:.5f}' for v in [max(-180,lon-.5),max(-90,lat-.5),min(180,lon+.5),min(90,lat+.5)])
     rows = _site_rows(bBox=box, parameterCd='00060', siteType='ST', hasDataTypeCd='dv')
+    # Rank by squared coordinate distance, not river-network or geodesic distance.
     return sorted(rows,key=lambda r:(r['lat']-lat)**2+(r['lon']-lon)**2)[:50]

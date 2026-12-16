@@ -582,9 +582,11 @@ if 'result' in st.session_state:
         st.subheader('Comparison with simple forecasting baselines')
         st.dataframe(r['comparison'])
         st.caption('Baselines use training observations only. Seasonal naïve repeats the last 12 months. Coverage is empirical on the holdout only.')
+        # Residuals describe training fit, not independent forecast skill.
         st.subheader('Training residuals')
         st.line_chart(r['residuals'])
         st.caption('Residuals are in-sample errors, excluding initial model burn-in; they are not independent validation errors.')
+        # Optional historical refits can be expensive; run only on explicit request.
         if st.button('Run optional rolling validation'):
             with st.spinner('Refitting at historical origins...'):
                 try: r['rolling'] = rolling_validation(r['y'],r['season'],r['mode'])
@@ -603,6 +605,7 @@ if 'result' in st.session_state:
             # Export a standalone interactive chart in HTML format.
             z.writestr('forecast.html',chart(r['y'],r['future'],r['unit'],'Future forecast' + ' | ' + r['location'],r['source']).to_html())
             # Record the source, location, unit, model orders and convergence status.
+            # Export benchmark scores and residuals alongside the primary forecasts.
             z.writestr('baseline_comparison.csv',r['comparison'].to_csv())
             z.writestr('training_residuals.csv',r['residuals'].to_csv())
             if 'rolling' in r: z.writestr('rolling_validation.csv',r['rolling'].to_csv(index=False))

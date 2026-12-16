@@ -9,11 +9,11 @@ HydroForecast supports USGS streamflow, NASA GLDAS-2 runoff and monthly CSV uplo
 
 ## 2. Google Cloud project and registration
 - Project name: HydroForecast
-- Project ID: `hydroforecast-517806`
+- Project ID: `YOUR_PROJECT_ID`
 - Organization: No organization
 - Earth Engine registration: confirmed noncommercial
 - Tier: Community Tier
-- Eligibility expiration: June 15, 2028
+- Eligibility expiration: check your registration expiry date
 - Initial monthly usage: 0%
 
 Create a project at https://console.cloud.google.com/projectcreate and register it at https://console.cloud.google.com/earth-engine/configuration.
@@ -23,12 +23,12 @@ Proposed questionnaire responses were academic research, no commercial payment (
 Proposed research question: How can historical hydrological data from NASA GLDAS-2 and USGS be integrated with seasonal time-series forecasting models and interactive visualization to analyze and predict monthly river discharge and surface runoff across different geographic regions?
 
 ## 3. Service account
-Open https://console.cloud.google.com/iam-admin/serviceaccounts?project=hydroforecast-517806 and select Create service account.
+Open https://console.cloud.google.com/iam-admin/serviceaccounts?project=YOUR_PROJECT_ID and select Create service account.
 
 - Name: HydroForecast
 - ID: `hydroforecast`
 - Description: Google Earth Engine access for HydroForecast Streamlit application
-- Email: `hydroforecast@hydroforecast-517806.iam.gserviceaccount.com`
+- Email: `SERVICE_ACCOUNT_EMAIL`
 - Status: Enabled (confirmed)
 
 Select Earth Engine Resource Viewer (`roles/earthengine.viewer`) and Service Usage Consumer (`roles/serviceusage.serviceUsageConsumer`). Leave IAM conditions and optional principals fields empty unless required. Click Continue and Done. Role selection was observed; runtime access remains untested.
@@ -37,7 +37,7 @@ Select Earth Engine Resource Viewer (`roles/earthengine.viewer`) and Service Usa
 Open the service account, select Keys, then Add key > Create new key > JSON > Create. The initial JSON file was generated. Because it was uploaded to a chat, revoke that key and generate a replacement before deployment. Keep the replacement private.
 
 ## 5. Configure Streamlit Secrets
-Verify the Earth Engine API is enabled at https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=hydroforecast-517806.
+Verify the Earth Engine API is enabled at https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=YOUR_PROJECT_ID.
 
 On macOS, replace the example filename with the actual replacement JSON filename and run in Terminal:
 
@@ -52,10 +52,10 @@ The expected structure is:
 ```toml
 [earth_engine]
 type = "service_account"
-project_id = "hydroforecast-517806"
+project_id = "YOUR_PROJECT_ID"
 private_key_id = "PLACEHOLDER"
 private_key = "PLACEHOLDER"
-client_email = "hydroforecast@hydroforecast-517806.iam.gserviceaccount.com"
+client_email = "SERVICE_ACCOUNT_EMAIL"
 client_id = "PLACEHOLDER"
 auth_uri = "https://accounts.google.com/o/oauth2/auth"
 token_uri = "https://oauth2.googleapis.com/token"
@@ -97,7 +97,7 @@ Acceptance criteria: successful authentication, data retrieval, historical chart
 - [ ] Configure Streamlit Secrets and reboot
 - [ ] Validate NASA retrieval and forecasting
 
-Never commit credentials to GitHub or Zenodo. Exclude local secrets and service account JSON files from Git. Monitor quotas and renew eligibility before June 15, 2028.
+Never commit credentials to GitHub or Zenodo. Exclude local secrets and service account JSON files from Git. Monitor quotas and renew eligibility before your registration expiry date.
 
 ## 10. Official references
 - [Earth Engine registration](https://developers.google.com/earth-engine/guides/access)
@@ -111,7 +111,7 @@ Never commit credentials to GitHub or Zenodo. Exclude local secrets and service 
 - [SARIMAX documentation](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 
 ## 11. Install and deploy the application
-Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.1 archive, replace app.py with the latest header update if needed, and open a terminal in the project directory.
+Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.3.0 archive, and open a terminal in the project directory.
 
 ```bash
 python3 -m venv .venv
@@ -120,7 +120,7 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-For local NASA access, place the TOML credentials in `.streamlit/secrets.toml`. For cloud deployment, push only nonsecret source files to GitHub, open [Streamlit Community Cloud](https://share.streamlit.io/), choose the repository and branch, and set `app.py` as the entry point. Configure Secrets in the cloud interface. Verify the [Earth Engine API](https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=hydroforecast-517806) is enabled. Never push the local secrets file or JSON key.
+For local NASA access, place the TOML credentials in `.streamlit/secrets.toml`. For cloud deployment, push only nonsecret source files to GitHub, open [Streamlit Community Cloud](https://share.streamlit.io/), choose the repository and branch, and set `app.py` as the entry point. Configure Secrets in the cloud interface. Verify the [Earth Engine API](https://console.cloud.google.com/apis/library/earthengine.googleapis.com?project=YOUR_PROJECT_ID) is enabled. Never push the local secrets file or JSON key.
 
 ## 12. Source files
 | File | Responsibility |
@@ -147,7 +147,7 @@ For local NASA access, place the TOML credentials in `.streamlit/secrets.toml`. 
 
 The legacy USGS daily-values endpoint may require migration if retired. See [USGS Water Data APIs](https://api.waterdata.usgs.gov/). Streamlit CPU limits and Earth Engine quotas are separate constraints. Do not assume a larger Earth Engine tier will resolve SARIMA CPU throttling.
 
-Documentation basis: supplied v1.1 archive, header update, prior setup record and registration screenshots. Actual cloud deployment, replacement-key status and live acceptance tests remain unverified.
+Documentation basis: supplied GitHub source archive and earlier setup record. Actual cloud deployment, replacement-key status and live acceptance tests remain unverified.
 
 
 ## Updated NASA location selection
@@ -161,7 +161,7 @@ Latitude (°) and Longitude (°) are visible side by side for every NASA locatio
 On screens up to 768 pixels wide, a note below the introduction explains how to open Analysis settings using the top-left double-chevron (>>). The interactive map uses OpenStreetMap standard tiles instead of CARTO, avoiding the CARTO API key requirement. Standard tiles are subject to the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 
-## Version 1.2 update
+## Station selection and evaluation (introduced in earlier updates)
 
 USGS station selection is now in the main panel. Enter a station ID, search for a city, or click a map to define a search center. Click Find nearby streamflow stations, choose a real gauge from the map or list, and click Use selected station. Check station details before running. Discovery searches a half-degree bounding box in each direction and returns up to 50 gauges; historical availability must still be checked by running the analysis. The current analysis summary identifies the last successful run above the tabs, even if pending settings change.
 

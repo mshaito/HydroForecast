@@ -64,6 +64,7 @@ def fit_model(y, season=12, mode='Fast', progress=None):
 
 def predict(model, months):
     # Ask the fitted model to predict the requested number of future monthly steps.
+    # Forecast steps are months because the input uses a regular monthly index.
     result = model.get_forecast(steps=months)
     # Compute nominal 95% model-based prediction intervals (alpha = 0.05).
     interval = result.conf_int(alpha=.05)
