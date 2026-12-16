@@ -1,0 +1,11 @@
+.streamlit/secrets.toml
+.env
+.env.*
+*.json
+*.pem
+*.key
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+__MACOSX/

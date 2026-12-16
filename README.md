@@ -1,4 +1,4 @@
-# HydroForecast v1.3.0
+# HydroForecast v1.4.0
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -11,7 +11,7 @@ USGS daily mean discharge (00060) is averaged by month in ft³/s. NASA GLDAS-2.2
 Register an Earth Engine enabled Google Cloud project and authorized service account. In Streamlit Cloud Secrets (or local .streamlit/secrets.toml), create an `[earth_engine]` TOML table containing the service account JSON fields as TOML keys, including client_email, private_key and project_id. Optionally specify ee_project for the Earth Engine project. Never commit credentials. USGS and CSV do not require Earth Engine credentials. USGS retrieval uses the legacy NWIS daily-values endpoint; if retired, migrate to the newer USGS Water Data API.
 
 ## Workflow
-Select a dataset, location, dates, forecast horizon and validation length. Run analysis, inspect history, future forecasts and held-out evaluation, then export the ZIP. The NASA map previews selected coordinates. Find USGS station IDs using the linked official site. On mobile, open the collapsed sidebar.
+Select a dataset, location, dates, forecast horizon and validation length. Run hydrological analysis, inspect history, future forecasts and held-out evaluation, then export the ZIP. The NASA map previews selected coordinates. Find USGS station IDs using the linked official site. On mobile, open the collapsed sidebar.
 
 ## Files and their relationships
 - app.py: coordinates all modules, manages inputs and displays results.
@@ -38,7 +38,7 @@ Expanded in-app instructions, sidebar help icons, metric definitions, physical a
 
 
 ## Updated NASA location selection
-Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
+Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run hydrological analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
 
 Latitude (°) and Longitude (°) are visible side by side for every NASA location selection method. Editing either field updates the marker and clears the previous confirmation and analysis. Latitude is limited to −90 through 90 and longitude to −180 through 180. Negative values indicate south and west. Map clicks update both fields on the next rerun.
 
@@ -60,4 +60,7 @@ References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy
 
 ## Release documentation
 
-Version 1.3.0 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
+Version 1.4.0 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
+
+## Academic interface (v1.4.0)
+The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.

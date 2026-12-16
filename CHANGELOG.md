@@ -1,5 +1,12 @@
 # Release history
 
+## 1.4.0 (academic interface)
+- Add introductory expanders and three-step engineering workflow.
+- Add main-panel analysis button, retain sidebar button, and show result tabs after success.
+- Collapse station details, clarify parameter labels, add partial-month guidance and academic blue theme.
+- Preserve scientific computation and update release metadata.
+
+
 ## 1.3.0 (documentation synchronization)
 - Align citation and documentation version with requested release.
 - Clarify existing benchmark, residual and rolling validation features.

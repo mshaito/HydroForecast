@@ -111,7 +111,7 @@ Never commit credentials to GitHub or Zenodo. Exclude local secrets and service 
 - [SARIMAX documentation](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 
 ## 11. Install and deploy the application
-Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.3.0 archive, and open a terminal in the project directory.
+Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.4.0 archive, and open a terminal in the project directory.
 
 ```bash
 python3 -m venv .venv
@@ -151,7 +151,7 @@ Documentation basis: supplied GitHub source archive and earlier setup record. Ac
 
 
 ## Updated NASA location selection
-Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
+Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run hydrological analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
 
 Latitude (°) and Longitude (°) are visible side by side for every NASA location selection method. Editing either field updates the marker and clears the previous confirmation and analysis. Latitude is limited to −90 through 90 and longitude to −180 through 180. Negative values indicate south and west. Map clicks update both fields on the next rerun.
 

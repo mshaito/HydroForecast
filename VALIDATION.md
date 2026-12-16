@@ -1,5 +1,10 @@
 # Validation report
 
+## v1.4.0 scope
+The numerical results below are inherited from v1.3.0; the four scientific modules are unchanged. Interface regression checks are recorded separately in RELEASE_CHECKS.md.
+
+## v1.3.0 numerical baseline
+
 Local checks on the supplied synthetic CSV, not real watershed data. All five Python modules compiled and matched the original abstract syntax trees. Monthly aggregation, perfect prediction metric, forecast date alignment, chart construction and three rolling origins passed.
 
 Python 3.13.5, pandas 2.2.3, NumPy 2.3.5, statsmodels 0.14.6.

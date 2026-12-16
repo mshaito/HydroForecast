@@ -31,6 +31,7 @@ from visualization import chart, historical_chart
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 # Display the application name.
 st.title('HydroForecast')
+st.caption('Hydrological time-series analysis and forecasting | v1.4.0')
 # Match the ClimateWise header and preserve original notebook attribution.
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
@@ -55,9 +56,34 @@ st.markdown("""
 </style>
 <div class="hydro-mobile-note" role="note">
 <strong>Using a mobile device?</strong> Tap the &gt;&gt; (double-chevron)
-icon in the upper-left corner to open the Analysis settings menu.
+icon in the upper-left corner to open the Hydrological analysis settings menu.
 </div>
 """, unsafe_allow_html=True)
+
+# Provide concise engineering context without hiding the analysis controls.
+with st.expander('About HydroForecast', expanded=False):
+    st.markdown("""**Purpose and audience.** A research and teaching tool for civil engineers, hydrologists and students investigating seasonal water availability and historical hydrological variability.
+
+**Method.** Seasonal autoregressive integrated moving average (SARIMA) models use past observations to estimate future monthly values. Recent historical months are withheld to evaluate forecast accuracy.
+
+**Hydrological data sources.** USGS provides measured river discharge; NASA GLDAS provides modeled land-surface runoff. These are different physical quantities. CSV input supports other monthly records.
+
+**Limitations.** This is not an operational flood warning system. Statistical forecasts do not explicitly represent future weather or physical watershed processes.
+
+**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.0 and acknowledge the original H2I Lab notebook.""")
+# Keep the three steps short so the location controls remain near the top.
+st.markdown('### Analysis workflow')
+steps = st.columns(3)
+steps[0].markdown('**1. Select data**\n\nChoose a source in the sidebar and a location or CSV file.')
+steps[1].markdown('**2. Configure**\n\nSet historical dates, seasonal cycle and testing period.')
+steps[2].markdown('**3. Analyze**\n\nRun the analysis below and inspect the results.')
+with st.expander('Choose the appropriate data source', expanded=False):
+    st.markdown("""| Source | Engineering quantity | Coverage |
+|---|---|---|
+| USGS streamflow | Measured river discharge (ft³/s) | US and supported territories |
+| NASA GLDAS-2 runoff | Modeled surface runoff (mm/day in Fast/Advanced; kg/m²/s in Original notebook) | Near-global land, 0.25° grid |
+| Upload monthly CSV | User-defined monthly quantity and unit | Any location with suitable data |
+""")
 
 # Store the confirmed location independently of widget reruns.
 # Initialize the default location only once per browser session, not on every interaction.
@@ -108,9 +134,9 @@ def choose_location(lat, lon, label, preserve_view=False):
 
 # Build the controls in the collapsible analysis settings panel.
 with st.sidebar:
-    st.header('Analysis settings')
+    st.header('Hydrological analysis settings')
     # Choose measured USGS discharge, modeled NASA runoff or user-provided monthly data.
-    source = st.radio('Data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
+    source = st.radio('Hydrological data source', ['USGS streamflow','NASA GLDAS-2 runoff','Upload monthly CSV'], help='USGS: measured river discharge in the United States. GLDAS: modeled land-surface runoff worldwide where data are available. CSV: your own monthly observations.')
     # Explain geographic coverage directly below the selected data source.
     if source == 'USGS streamflow':
         st.caption('United States and supported territories: measured river discharge at available USGS monitoring stations.')
@@ -119,19 +145,19 @@ with st.sidebar:
     else:
         st.caption('Any geographic location: upload your own monthly hydrological data.')
     # Choose the size of the candidate SARIMA search; larger searches require more computation.
-    mode = st.selectbox('Model search', ['Fast','Advanced','Original notebook'], help='Fast tests 16 candidate models; Advanced tests 81; Original notebook tests 256 and uses the original fixed seasonal specification. Larger searches require more CPU time.')
+    mode = st.selectbox('Forecasting model selection', ['Fast','Advanced','Original notebook'], help='Fast tests 16 candidate models; Advanced tests 81; Original notebook tests 256 and uses the original fixed seasonal specification. Larger searches require more CPU time.')
     # Set the repeating seasonal cycle in months; original notebook mode fixes it at four.
-    season = 4 if mode=='Original notebook' else st.selectbox('Seasonal period (months)', [12,4,6], help='Number of months in a repeating cycle: 12 for annual, 6 for semiannual, 4 for a four-month cycle. Original notebook mode fixes this at 4.')
+    season = 4 if mode=='Original notebook' else st.selectbox('Seasonal cycle (months)', [12,4,6], help='Number of months in a repeating cycle: 12 for annual, 6 for semiannual, 4 for a four-month cycle. Original notebook mode fixes this at 4.')
     # Choose how many future monthly values to predict.
-    horizon = st.slider('Forecast horizon (months)',1,12,6, help='Number of future monthly values to predict after the last available complete month.')
+    horizon = st.slider('Months to forecast',1,12,6, help='Number of future monthly values to predict after the last available complete month.')
     # Reserve recent months for an independent chronological validation.
-    holdout = st.slider('Validation months',3,24,12, help='Number of most recent months withheld from training to evaluate predictions against known observations.')
+    holdout = st.slider('Historical months reserved for testing',3,24,12, help='Number of most recent months withheld from training to evaluate predictions against known observations.')
     # Only online datasets need a user-selected date range.
     if source != 'Upload monthly CSV':
         # Set the first requested historical date.
-        start = st.date_input('Start date',date(2003,1,1), help='First requested historical date. Prefer the first day of a month.')
+        start = st.date_input('Historical record start date',date(2003,1,1), help='First requested historical date. Prefer the first day of a month.')
         # Set the last requested historical date, with a source-specific default.
-        end = st.date_input('End date',date(2024,10,31) if source.startswith('NASA') else date.today(), help='Last requested historical date. Partial boundary months are excluded; data availability depends on the source.')
+        end = st.date_input('Historical record end date',date(2024,10,31) if source.startswith('NASA') else date.today(), help='Last requested historical date. Partial boundary months are excluded; data availability depends on the source.')
     # Show or process settings for measured river discharge.
     if source.startswith('USGS'):
         # Keep the gauge identifier as text to preserve leading zeros.
@@ -146,7 +172,7 @@ with st.sidebar:
         # Let the researcher specify the physical unit of their uploaded values.
         unit_csv = st.text_input('Measurement unit','User-defined units', help='Enter the physical measurement unit used in your CSV, for example m³/s.')
     # A button click triggers the retrieval, validation and forecasting workflow.
-    run = st.button('Run analysis',type='primary', help='Retrieve data, select a model, evaluate withheld months and generate future forecasts.')
+    sidebar_run = st.button('Run hydrological analysis', key='sidebar_run', type='primary', help='Retrieve data, select a model, evaluate withheld months and generate future forecasts.')
 
 # Explain the fixed four-month seasonal period used by this mode.
 if mode=='Original notebook':
@@ -302,7 +328,7 @@ if source.startswith('USGS'):
             st.write(f"**Selected station:** {checked['name']} ({site})")
             st.write(f"Latitude: {checked['lat']:.5f}° | Longitude: {checked['lon']:.5f}°")
             # Show optional fields without inventing values or implying continuous records.
-            with st.expander('Station details', expanded=True):
+            with st.expander('Station details', expanded=False):
                 def available(key, unit=''):
                     value = checked.get(key)
                     return f'{value}{unit}' if pd.notna(value) and str(value).strip() else 'Not available'
@@ -451,7 +477,18 @@ if source.startswith('NASA'):
     st.caption('GLDAS represents modeled runoff on a 0.25-degree grid. Check the marker carefully; ocean or unavailable cells cannot be analyzed.')
     # Require the user to verify the chosen NASA location before retrieving data.
     confirmed = st.checkbox('I confirm this is the intended analysis location', key='runoff_confirmed', help='Verify the map and coordinates before running analysis.')
-# Execute the scientific workflow only when Run analysis is pressed.
+# Both buttons feed the same analysis block; no duplicate model execution.
+if source == 'Upload monthly CSV':
+    st.subheader('Monthly data input')
+    st.caption('Upload a CSV in the sidebar with date and observed columns, then specify its measurement unit.')
+    if upload is not None:
+        st.write(f'Selected file: {upload.name}')
+if source != 'Upload monthly CSV' and (end.day != pd.Timestamp(end).days_in_month or end >= date.today()):
+    st.caption('The requested end date includes a partial or unfinished month; the final month is excluded by the existing analysis workflow.')
+st.caption('Review the sidebar settings and selected input before running. Fast mode is recommended for an initial analysis.')
+main_run = st.button('Run hydrological analysis', key='main_run', type='primary')
+run = sidebar_run or main_run
+# Execute the scientific workflow only when either analysis button is pressed.
 if run:
     # Remove obsolete state so old results or confirmations are not reused.
     # Handle errors from this operation without crashing the interface.
@@ -459,7 +496,7 @@ if run:
         # Display a busy indicator while retrieving and checking observations.
         with st.spinner('Retrieving and checking observations...'):
             # Only online datasets need a user-selected date range.
-            if source != 'Upload monthly CSV' and start>=end: raise ValueError('End date must follow start date.')
+            if source != 'Upload monthly CSV' and start>=end: raise ValueError('Historical record end date must follow start date.')
             # Show or process settings for measured river discharge.
             if source.startswith('USGS'):
                 # Call hydrology.py to retrieve monthly discharge and record its unit and station.
@@ -468,7 +505,7 @@ if run:
             # Show or process settings for modeled surface runoff.
             elif source.startswith('NASA'):
                 # Stop before NASA retrieval if the selected location has not been confirmed.
-                if not confirmed: raise ValueError('Confirm the selected location in the main panel, then click Run analysis again.')
+                if not confirmed: raise ValueError('Confirm the selected location in the main panel, then click Run hydrological analysis again.')
                 # Read private Earth Engine credentials from Streamlit secrets and identify the Cloud project.
                 credentials=dict(st.secrets['earth_engine']); project=credentials.pop('ee_project',credentials.get('project_id'))
                 # Call hydrology.py for the selected grid location; record the correct runoff unit for the mode.
@@ -527,7 +564,10 @@ if 'result' in st.session_state:
         st.caption('Changing settings does not change these results until a successful new analysis.')
 
 # Create six tabs for the introduction, charts, evaluation, exports and help.
-home, history, forecast, evaluation, download, about = st.tabs(['Home','Historical analysis','Forecast','Model evaluation','Downloads','About & Help'])
+if 'result' in st.session_state:
+    home, history, forecast, evaluation, download, about = st.tabs(['Overview','Historical analysis','Monthly forecast','Model evaluation','Data & downloads','Methodology & help'])
+else:
+    home, about = st.tabs(['Overview','Methodology & help'])
 # Populate the introductory tab.
 with home:
     st.markdown('Explore monthly river discharge or surface runoff and forecast future values using seasonal ARIMA. Select a dataset and settings in the sidebar, then run the analysis. This educational tool is not an operational flood warning system.')
@@ -612,10 +652,6 @@ if 'result' in st.session_state:
             z.writestr('metadata.txt','\n'.join(f'{k}: {r[k]}' for k in ['source','location','unit','mode','order','seasonal','converged','metadata','season']))
         # Offer the completed ZIP file to the user.
         st.download_button('Download analysis ZIP',buffer.getvalue(),'HydroForecast_results.zip','application/zip')
-else:
-    # Show guidance in output tabs until an analysis has been completed.
-    for tab in [history,forecast,evaluation,download]:
-        with tab: st.info('Run an analysis to view results.')
 # Render the built-in user manual, scientific definitions, limitations and credits.
 with about:
     # Render the following multiline content as formatted interface text or HTML.
@@ -626,23 +662,23 @@ HydroForecast explores historical monthly hydrological observations and uses Sea
 USGS streamflow is station-based and primarily covers the United States and supported territories. NASA GLDAS-2.2 provides near-global modeled land-surface runoff at 0.25-degree resolution, subject to data availability. Ocean and masked grid cells cannot be analyzed. Uploaded CSV data can represent any geographic location. Modeled runoff is not measured river discharge.
 
 ### How to run the application
-1. Open **Analysis settings** in the sidebar. On a phone or narrow screen, use the top-left sidebar control.
+1. Open **Hydrological analysis settings** in the sidebar. On a phone or narrow screen, use the top-left sidebar control.
 2. Choose **USGS streamflow**, **NASA GLDAS-2 runoff**, or **Upload monthly CSV**.
 3. For USGS, enter a station ID (for example `08062500`). For NASA, search by city, click the map, or edit the side-by-side coordinate fields. Verify the red marker and confirm the location before running. NASA requires server-side Earth Engine credentials. For CSV, upload consecutive monthly records with `date` and `observed` columns and specify the unit.
 4. Choose historical start and end dates for USGS or NASA. The notebook's GLDAS example range is January 2003 through October 2024; actual availability depends on the dataset.
 5. Choose **Fast** model search for initial runs, a seasonal period of 12 months for annual seasonality, a forecast horizon (e.g., 6 months), and a validation period (e.g., 12 months). At least 36 training months are required, or three seasonal cycles if longer.
-6. Click **Run analysis** once and wait for completion. Advanced searches may be slow. If Streamlit reports CPU throttling, wait for the stated expiry and avoid repeated runs.
+6. Click **Run hydrological analysis** once and wait for completion. Advanced searches may be slow. If Streamlit reports CPU throttling, wait for the stated expiry and avoid repeated runs.
 7. Review the historical analysis, forecast and model evaluation tabs. Download results for further analysis.
 
 ### What each tab does
 | Tab | Purpose |
 |---|---|
-| Home | Introduces the application and data sources. |
+| Overview | Introduces the application and data sources. |
 | Historical analysis | Displays monthly observations and descriptive statistics. |
-| Forecast | Displays future predictions, uncertainty intervals and a detailed recent-period chart. |
+| Monthly forecast | Displays future predictions, uncertainty intervals and a detailed recent-period chart. |
 | Model evaluation | Compares predictions with withheld observations and lists candidate models. |
-| Downloads | Exports data, metrics, model settings and an interactive chart. |
-| About & Help | Provides instructions, definitions, credits and references. |
+| Data & downloads | Exports data, metrics, model settings and an interactive chart. |
+| Methodology & help | Provides instructions, definitions, credits and references. |
 
 ### Variables and chart axes
 | Term | Definition |
@@ -652,7 +688,7 @@ USGS streamflow is station-based and primarily covers the United States and supp
 | Surface runoff (Y-axis, GLDAS) | Modeled water leaving the land surface; monthly mean daily runoff in mm/day, not monthly total. Original notebook mode retains raw flux in kg/m²/s. |
 | Uploaded observations (Y-axis) | Monthly values in the unit supplied by the user. |
 | Observed | Historical measured or modeled source values. |
-| Forecast | Model-predicted monthly values. |
+| Monthly forecast | Model-predicted monthly values. |
 | 95% model interval | Nominal model-based prediction interval; actual coverage is not guaranteed, particularly after clipping at zero. |
 
 ### Model settings and evaluation
@@ -662,7 +698,7 @@ SARIMA is a statistical time-series forecasting model. Its notation is (p,d,q) �
 - **RMSE (Root Mean Squared Error):** square root of mean squared errors, in the original unit; penalizes large errors more strongly.
 - **NSE (Nash–Sutcliffe Efficiency):** equivalent here to the residual-based R² score. A value of 1 is perfect, 0 matches the observed validation mean reference, and negative values are worse than that reference.
 - **AIC (Akaike Information Criterion):** compares model fit and complexity on the same training data; lower is preferred.
-- **Validation months:** recent observations withheld from training to test forecasting accuracy. The selected specification is then refitted using all observations for future prediction.
+- **Historical months reserved for testing:** recent observations withheld from training to test forecasting accuracy. The selected specification is then refitted using all observations for future prediction.
 
 ### Limitations
 USGS discharge and GLDAS runoff are different physical quantities. SARIMA may miss abrupt floods, droughts or changing hydrological conditions. Wide intervals indicate substantial model uncertainty. Original notebook mode is a methodological comparison, not a verified exact numerical reproduction.
@@ -673,3 +709,6 @@ Original notebook: Qianjin Zheng and Adnan Rajib, H2I Lab, University of Texas a
 ### Sources
 [H2I Lab](https://www.adnanrajib.com/) · [USGS](https://waterdata.usgs.gov/) · [GLDAS catalog](https://developers.google.com/earth-engine/datasets/catalog/NASA_GLDAS_V022_CLSM_G025_DA1D) · [SARIMAX](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 """)
+
+# Identify the release in the interface for reproducible reporting.
+st.caption('HydroForecast v1.4.0 | Research and educational software')

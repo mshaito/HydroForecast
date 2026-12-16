@@ -1,4 +1,4 @@
-# HydroForecast v1.3.0 | User manual
+# HydroForecast v1.4.0 | User manual
 
 Streamlit adaptation: [Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/). Original notebook: Qianjin Zheng and Adnan Rajib, [H2I Lab](https://www.adnanrajib.com/), University of Texas at Arlington.
 
@@ -9,7 +9,7 @@ HydroForecast is an interactive research and teaching application for exploring 
 1. Open the deployed application. On mobile, expand the sidebar using the top-left control.
 2. Under Analysis settings, select a data source and enter its required inputs.
 3. Choose Fast model search, 12-month seasonality, six forecast months and 12 validation months for an initial run.
-4. Click **Run analysis** once. Wait for retrieval and model fitting to finish.
+4. Click **Run hydrological analysis** once. Wait for retrieval and model fitting to finish.
 5. Review Historical analysis, Forecast and Model evaluation. Export results from Downloads.
 6. If you change settings, run again. Check the displayed analysis caption to confirm which dataset the results represent.
 
@@ -52,19 +52,19 @@ Hover over or tap the question-mark help icons to see definitions.
 | USGS station ID | Unique monitoring-site identifier |
 | Latitude/longitude | Decimal degrees; north/east positive, south/west negative |
 | Measurement unit | Physical unit for uploaded observations |
-| Run analysis | Retrieves data, selects model, evaluates and forecasts |
+| Run hydrological analysis | Retrieves data, selects model, evaluates and forecasts |
 
 At least max(36, 3 × seasonal period) training months are required in addition to the validation months. With annual seasonality and 12 validation months, provide at least 48 monthly observations. Longer records may improve model fitting but do not guarantee accuracy.
 
 ## 5. Application tabs
 | Tab | What to do |
 |---|---|
-| Home | Read the introduction and data-source distinctions |
+| Overview | Read the introduction and data-source distinctions |
 | Historical analysis | Inspect monthly observations, peaks, low values and descriptive statistics |
-| Forecast | Inspect the selected SARIMA order, full-history forecast, recent 24-month detail and forecast table |
+| Monthly forecast | Inspect the selected SARIMA order, full-history forecast, recent 24-month detail and forecast table |
 | Model evaluation | Review held-out predictions, MAE, RMSE, NSE and candidate-model AIC scores |
-| Downloads | Download a ZIP of data, metrics, metadata and interactive chart |
-| About & Help | Read instructions, definitions, credits and references |
+| Data & downloads | Download a ZIP of data, metrics, metadata and interactive chart |
+| Methodology & help | Read instructions, definitions, credits and references |
 
 ## 6. Charts and variables
 The X-axis is calendar month (year and month). The Y-axis is the monthly mean river discharge (ft³/s), monthly mean surface runoff (mm/day or kg/m²/s in Original notebook mode), or uploaded value in its specified unit. Hover over charts to inspect values; use Plotly zoom and reset controls as needed.
@@ -98,7 +98,7 @@ Download `HydroForecast_results.zip` from Downloads. It contains `historical.csv
 | Insufficient history | Extend the record or reduce validation months |
 | No suitable model | Try a longer record or different seasonal period |
 | CPU throttling | Wait until the stated expiry; use Fast mode and avoid repeated runs |
-| No results | Run analysis and wait; check error messages |
+| No results | Run hydrological analysis and wait; check error messages |
 
 USGS discharge and GLDAS runoff are different physical quantities. Partial boundary months are excluded by the application for online sources, but incomplete interior months can affect averages. SARIMA can miss abrupt extremes and changing hydrological conditions. Forecasts are exploratory, not operational safety advice.
 
@@ -108,11 +108,11 @@ USGS discharge and GLDAS runoff are different physical quantities. Partial bound
 - [Statsmodels SARIMAX](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 - [Streamlit documentation](https://docs.streamlit.io/)
 
-Documentation basis: supplied GitHub source archive, synchronized to v1.3.0. See VALIDATION.md for current test scope.
+Documentation basis: supplied GitHub source archive, synchronized to v1.4.0. See VALIDATION.md for current test scope.
 
 
 ## Updated NASA location selection
-Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
+Search by city and choose the matching region/country, select on the map, or edit the side-by-side latitude and longitude fields. Confirm the red marker before Run hydrological analysis. City search uses the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api); maps use Folium and streamlit-folium. Map and manual selections display coordinates, not reverse-geocoded names. No credentials are included.
 
 Latitude (°) and Longitude (°) are visible side by side for every NASA location selection method. Editing either field updates the marker and clears the previous confirmation and analysis. Latitude is limited to −90 through 90 and longitude to −180 through 180. Negative values indicate south and west. Map clicks update both fields on the next rerun.
 
@@ -135,3 +135,6 @@ References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy
 ## Rolling evaluation and additional exports
 
 In Model evaluation, compare SARIMA with persistence and annual seasonal naïve. Click Run optional rolling validation to refit at up to three origins, each predicting six months. Coverage is the percentage of holdout observations inside the clipped nominal 95% interval. Downloads also include baseline_comparison.csv, training_residuals.csv and, when calculated, rolling_validation.csv.
+
+## Academic interface (v1.4.0)
+The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.
