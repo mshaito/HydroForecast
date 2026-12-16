@@ -1,7 +1,7 @@
 # Validation report
 
-## v1.4.3 scope
-The numerical results below are inherited from v1.3.0; the four scientific modules are unchanged. Interface regression checks are recorded separately in RELEASE_CHECKS.md.
+## v1.4.4 scope
+The numerical baseline below is inherited from v1.3.0. Hydrology, forecasting and evaluation modules are byte-identical to v1.4.3; visualization and interface code changed. Chart and table construction checks passed for USGS, NASA and CSV labels. No new numerical forecasting experiments or live browser tests were performed.
 
 ## v1.3.0 numerical baseline
 

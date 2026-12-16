@@ -111,7 +111,7 @@ Never commit credentials to GitHub or Zenodo. Exclude local secrets and service 
 - [SARIMAX documentation](https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html)
 
 ## 11. Install and deploy the application
-Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.4.3 archive, and open a terminal in the project directory.
+Use Python 3.11 or 3.12, as recommended by the supplied project README. Extract the v1.4.4 archive, and open a terminal in the project directory.
 
 ```bash
 python3 -m venv .venv

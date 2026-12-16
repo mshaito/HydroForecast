@@ -1,4 +1,4 @@
-# HydroForecast v1.4.3
+# HydroForecast v1.4.4
 Interactive monthly streamflow and surface runoff forecasting, adapted from the H2I Lab notebook by Qianjin Zheng and Adnan Rajib (UTA). Streamlit adaptation: Mohammad Shaito.
 
 ## Installation
@@ -60,9 +60,9 @@ References: https://waterservices.usgs.gov/ and https://otexts.com/fpp3/accuracy
 
 ## Release documentation
 
-Version 1.4.3 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
+Version 1.4.4 synchronizes the supplied GitHub implementation and documentation. See USER_MANUAL.md, TECHNICAL_DOCUMENTATION.md, VALIDATION.md, REFERENCES.md, CHANGELOG.md and SETUP_DOCUMENTATION.md. The supplied sample is synthetic. No real watershed skill is established by this example.
 
-## Academic interface (v1.4.3)
+## Academic interface (v1.4.4)
 The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.
 
 
@@ -70,7 +70,7 @@ The initial page includes collapsed About and data-source guidance, a three-step
 
 In Model evaluation, select **Run advanced validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).
 
-## Interpreting model evaluation (v1.4.3)
+## Interpreting model evaluation (v1.4.4)
 MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The interface uses NSE while existing exports retain R² / NSE. A positive NSE indicates lower squared error than the observed testing-period mean, not necessarily improvement over practical forecasts. Advanced validation reuses loaded data, refits at up to three historical origins and tests six months at each origin. Results compare SARIMA, persistence and annual seasonal naïve forecasts and are included in the analysis ZIP. The future forecast is unchanged.
 
 ### Scientific glossary
@@ -102,5 +102,9 @@ MAE and RMSE are displayed with the observation unit; NSE is dimensionless. The 
 References: [Forecast accuracy](https://otexts.com/fpp3/accuracy.html), [Time-series cross-validation](https://otexts.com/fpp3/tscv.html), [NSE interpretation](https://doi.org/10.5194/hess-23-4323-2019).
 
 
-### Advanced validation visualizations (v1.4.3)
+### Advanced validation visualizations (v1.4.4)
 After running advanced validation in Model evaluation, review grouped NSE, MAE and RMSE charts, select a historical experiment to compare observed and predicted values, and download scores or monthly predictions. Existing future forecasts are unchanged.
+
+
+## Scientific visualization labels (v1.4.4)
+Training residuals show calendar month and observed-minus-fitted errors in the selected observation unit, with a zero reference line. Rolling charts use full metric names and six-month testing periods, consistent model colors and metric-specific explanations. NSE is dimensionless; MAE and RMSE retain observation units. Display tables round errors to two decimals and NSE to three decimals; raw CSV precision and schema are preserved. Prediction interval coverage alone does not establish forecast accuracy. See [forecast accuracy](https://otexts.com/fpp3/accuracy.html) and [residual diagnostics](https://otexts.com/fpp3/diagnostics.html).

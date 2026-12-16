@@ -1,4 +1,6 @@
-# v1.4.3 release checks
+# v1.4.4 release checks
+
+Current release: Python compilation, chart serialization, testing-period labels, dynamic units, zero reference lines, display-table formatting and unchanged raw input values passed. Hydrology, forecasting and evaluation modules are byte-identical to v1.4.3. Live browser and deployment checks remain pending. The following notes describe earlier release checks.
 
 Passed: Python compilation for all modules; byte-for-byte comparison of hydrology.py, forecasting.py, evaluation.py and visualization.py against v1.3.0. The analysis computation block is unchanged. Both buttons feed one conditional execution path. The results tabs are created only when a successful result exists.
 

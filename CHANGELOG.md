@@ -1,5 +1,10 @@
 # Release history
 
+## 1.4.4 (scientific visualization labels)
+- Label residual axes and zero reference; expand metric names and testing periods.
+- Standardize model colors, table display precision and interval coverage guidance.
+- Preserve numerical algorithms and raw export schema.
+
 ## 1.4.3 (advanced validation visualization)
 - Add progress, completion feedback, three metric charts, historical prediction comparison and CSV exports.
 - Correct SARIMA order display; preserve forecasting algorithms.
