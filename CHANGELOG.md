@@ -1,5 +1,9 @@
 # Release history
 
+## 1.4.1 (validation guidance)
+- Explain rolling validation, historical test periods, computational cost and benchmark interpretation.
+- Preserve the existing scientific algorithms and export format.
+
 ## 1.4.0 (academic interface)
 - Add introductory expanders and three-step engineering workflow.
 - Add main-panel analysis button, retain sidebar button, and show result tabs after success.

@@ -1,4 +1,4 @@
-# HydroForecast 1.4.0 technical documentation
+# HydroForecast 1.4.1 technical documentation
 
 ## Architecture
 `app.py` orchestrates Streamlit controls, data acquisition, chronological splitting, model selection, full-history refitting and exports. `hydrology.py` retrieves USGS daily discharge and GLDAS daily runoff and aggregates monthly means. `forecasting.py` fits SARIMAX without exogenous predictors. `evaluation.py` computes aligned errors, benchmarks and optional historical refits. `visualization.py` builds Plotly charts with source-specific units.
@@ -14,5 +14,10 @@ MAE = mean absolute error; RMSE = square root of mean squared error; NSE = 1 min
 ## Limitations
 No physical rainfall-runoff model, operational flood warning, or verified watershed forecasting skill. Original notebook equivalence is not established. External APIs and authentication require deployment testing. See VALIDATION.md and REFERENCES.md.
 
-## Academic interface (v1.4.0)
+## Academic interface (v1.4.1)
 The initial page includes collapsed About and data-source guidance, a three-step workflow, collapsed station details, and a primary Run hydrological analysis button below the input selection. The sidebar button remains available and both invoke the same computation. Only Overview and Methodology & help appear before the first successful run; results tabs appear afterward. Previous successful results remain visible if settings change or a new run fails. On mobile, open the sidebar to configure settings. The blue theme is defined in `.streamlit/config.toml`. The forecasting modules and numerical settings are unchanged.
+
+
+### Advanced model validation
+
+In Model evaluation, select **Run rolling-origin validation** to reuse the loaded historical series. No new hydrological data download is needed. Up to three six-month tests are performed with model reselection at each origin; shorter records may support fewer tests. The existing future forecast is unchanged. Repeated fitting may take several minutes. See [time-series cross-validation](https://otexts.com/fpp3/tscv.html).

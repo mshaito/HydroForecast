@@ -31,7 +31,7 @@ from visualization import chart, historical_chart
 st.set_page_config(page_title='HydroForecast', page_icon='💧', layout='wide')
 # Display the application name.
 st.title('HydroForecast')
-st.caption('Hydrological time-series analysis and forecasting | v1.4.0')
+st.caption('Hydrological time-series analysis and forecasting | v1.4.1')
 # Match the ClimateWise header and preserve original notebook attribution.
 # Credit the Streamlit developer and link to the developer website.
 st.markdown("Developed by **[Mohammad Shaito, PhD](https://sites.google.com/view/mohammad-shaito/)**")
@@ -70,7 +70,7 @@ with st.expander('About HydroForecast', expanded=False):
 
 **Limitations.** This is not an operational flood warning system. Statistical forecasts do not explicitly represent future weather or physical watershed processes.
 
-**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.0 and acknowledge the original H2I Lab notebook.""")
+**References:** [USGS](https://waterdata.usgs.gov/) · [NASA GLDAS](https://ldas.gsfc.nasa.gov/gldas) · [SARIMA methodology](https://doi.org/10.18637/jss.v027.i03) · [Forecast accuracy](https://otexts.com/fpp3/accuracy.html). Cite HydroForecast v1.4.1 and acknowledge the original H2I Lab notebook.""")
 # Keep the three steps short so the location controls remain near the top.
 st.markdown('### Analysis workflow')
 steps = st.columns(3)
@@ -626,12 +626,24 @@ if 'result' in st.session_state:
         st.subheader('Training residuals')
         st.line_chart(r['residuals'])
         st.caption('Residuals are in-sample errors, excluding initial model burn-in; they are not independent validation errors.')
-        # Optional historical refits can be expensive; run only on explicit request.
-        if st.button('Run optional rolling validation'):
-            with st.spinner('Refitting at historical origins...'):
+        # Explain the optional experiment before asking the researcher to run it.
+        st.subheader('Advanced model validation (optional)')
+        st.markdown('Evaluate how consistently the forecasting model performs across different historical periods using the data already loaded. No additional hydrological data download is required.')
+        st.caption('Recommended for research and publication. Repeated model fitting may take several minutes, depending on the model search settings and record length. Your existing future forecast remains unchanged.')
+        with st.expander('How does rolling validation work?', expanded=False):
+            st.markdown('The application repeats model selection and fitting at up to three historical starting points, using only earlier observations at each point. Each test predicts the next six months and compares predictions with actual observations, persistence and annual seasonal naïve forecasts. Short records may support fewer tests. Lower MAE and RMSE and higher NSE indicate better performance on the same test period. These tests assess historical forecast skill, not guaranteed future accuracy.')
+            st.markdown('[Scientific reference: time-series cross-validation](https://otexts.com/fpp3/tscv.html)')
+        if st.button('Run rolling-origin validation', help='Reuse the loaded historical data to evaluate up to three six-month forecast periods.'):
+            with st.spinner('Refitting models on historical data and comparing forecasts with observations. No new data are being downloaded...'):
                 try: r['rolling'] = rolling_validation(r['y'],r['season'],r['mode'])
                 except Exception as exc: st.error(f'Rolling validation failed: {exc}')
-        if 'rolling' in r: st.dataframe(r['rolling'])
+        if 'rolling' in r:
+            if r['rolling'].empty:
+                st.warning('The historical record is too short for the available rolling validation periods.')
+            else:
+                st.markdown('**Rolling validation results**')
+                st.dataframe(r['rolling'])
+                st.caption('Compare models within each training-end date. Results are included in the Data & downloads archive.')
     # Prepare reproducible exports of the completed analysis.
     with download:
         st.markdown('Download historical observations, forecasts, validation results, candidate models, accuracy metrics, metadata and an interactive HTML chart.')
@@ -711,4 +723,4 @@ Original notebook: Qianjin Zheng and Adnan Rajib, H2I Lab, University of Texas a
 """)
 
 # Identify the release in the interface for reproducible reporting.
-st.caption('HydroForecast v1.4.0 | Research and educational software')
+st.caption('HydroForecast v1.4.1 | Research and educational software')
